@@ -119,7 +119,7 @@ processing <- function(threshold_date, index_date, vaccine_name, analysis) {
       ),
       shingles_before_threshold = coalesce(
         (shingles_last_date_before <= threshold_date),
-        na.rm = TRUE
+        FALSE
       ),
       exclude_shingles = coalesce(
         shingles_last_date_before >= threshold_date - 28,
@@ -133,12 +133,12 @@ processing <- function(threshold_date, index_date, vaccine_name, analysis) {
       neuralgia_before_threshold = coalesce(
         (neuralgia_gp_last_date_before <= threshold_date)
         | (neuralgia_hosp_last_date_before <= threshold_date),
-        na.rm = TRUE
+        FALSE
       ),
       cognitive_impair_before_threshold = coalesce(
         (cognitive_impair_gp_last_date_before <= threshold_date)
         | (cognitive_impair_hosp_last_date_before <= threshold_date),
-        na.rm = TRUE
+        FALSE
       ),
 
       # Vaccinations/prescriptions 5 years before threshold
