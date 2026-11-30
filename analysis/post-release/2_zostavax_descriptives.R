@@ -9,25 +9,25 @@ library("survival")
 
 # analysis specific parameters
 vaccine_name <- "zostavax"
-analysis <- "main" # main, 2010, 2016
+threshold_year <- "2013" # 2013, 2010, 2016
 
 # ensure skim outputs do not wrap to new line
 options(width = 200)
 
 # define threshold dates
-if (analysis == "main") {
+if (threshold_year == "2013") {
   dob_threshold_date <- as.Date("1933-09-01")
   threshold_date <- as.Date("2013-09-01")
   end_date <- threshold_date + years(12) - days(1)
 }
 
-if (analysis == "2010") {
+if (threshold_year == "2010") {
   dob_threshold_date <- as.Date("1933-09-01") + years(-3)
   threshold_date <- as.Date("2013-09-01") + years(-3)
   end_date <- threshold_date + years(12) - days(1)
 }
 
-if (analysis == "2016") {
+if (threshold_year == "2016") {
   dob_threshold_date <- as.Date("1933-09-01") + years(3)
   threshold_date <- as.Date("2013-09-01") + years(3)
   end_date <- threshold_date + years(12) - days(1)
@@ -41,11 +41,11 @@ source(here::here("analysis", "common_code", "descriptives.R"))
 
 
 # select location of outputted files to import
-#input_dir <- here("output", vaccine_name, "descriptives", analysis)
-input_dir <- here("release", vaccine_name, "descriptives", analysis)
+#input_dir <- here("output", vaccine_name, "descriptives", threshold_year)
+input_dir <- here("release", vaccine_name, "descriptives", threshold_year)
 
 # create output directory ----
-output_dir <- here("release", vaccine_name, "descriptives", analysis)
+output_dir <- here("release", vaccine_name, "descriptives", threshold_year)
 fs::dir_create(output_dir)
 
 

@@ -9,18 +9,36 @@ library("lubridate")
 # Specify command-line arguments ----
 args <- commandArgs(trailingOnly = TRUE)
 if (length(args) == 0) {
+  threshold_year_arg <- "2010"
   population_arg <- "general"
-  analysis_group_arg <- "pre_outcome"
+  analysis_group_arg <- "reduced_excl"
 } else {
-  population_arg <- args[[1]]
-  analysis_group_arg <- args[[2]]
+  threshold_year_arg <- args[[1]]
+  population_arg <- args[[2]]
+  analysis_group_arg <- args[[3]]
 }
 
 # Specify parameters ----
 vaccine_name <- "zostavax"
-analysis <- "main"
-lcd <- as.Date("2025-09-02")
-dob_threshold_date <- as.Date("1933-09-01")
+
+if (threshold_year_arg == "2013") {
+  dob_threshold_date <- as.Date("1933-09-01")
+  threshold_date <- as.Date("2013-09-01")
+  lcd <- as.Date("2025-09-02")
+}
+if (threshold_year_arg == "2010") {
+  dob_threshold_date <- as.Date("1933-09-01") + years(-3)
+  threshold_date <- as.Date("2013-09-01") + years(-3)
+  lcd <- as.Date("2025-09-02") + years(-3)
+}
+if (threshold_year_arg == "2016") {
+  dob_threshold_date <- as.Date("1933-09-01") + years(3)
+  threshold_date <- as.Date("2013-09-01") + years(3)
+  lcd <- as.Date("2025-09-02") + years(3)
+}
+
+
+
 
 # Create output directory ----
 output_dir <- here("output", vaccine_name, "results")
@@ -32,6 +50,16 @@ source(here::here("analysis", "common_code", "extract_rd_results.R"))
 source(here::here("analysis", "common_code", "rd_analysis.R"))
 
 # Check arguments ----
+
+assert_choice(
+  threshold_year_arg,
+  c(
+    "2013",
+    "2010",
+    "2016"
+  )
+)
+    
 assert_choice(
   population_arg,
   c(
@@ -70,7 +98,10 @@ assert_choice(
 
 # Load and filter analyses table ----
 analyses <- read_csv(glue("lib/{vaccine_name}.csv")) |>
-  filter(analysis_group == analysis_group_arg) |>
+  filter(
+    analysis_group == analysis_group_arg,
+    threshold_year == threshold_year_arg
+  ) |>
   mutate(analysis_id = row_number())
 
 # Load MSE-optimal bandwidth ----
@@ -85,7 +116,7 @@ df_population <- read_feather(here::here(
     "dataset_analysis_",
     vaccine_name,
     "_",
-    analysis,
+    threshold_year_arg,
     "_",
     population_arg,
     ".arrow"
@@ -225,6 +256,6 @@ write_csv(
   here::here(
     "output",
     vaccine_name,
-    glue("results/rd_results_{analysis_group_arg}.csv")
+    glue("results/rd_results_{threshold_year_arg}_{analysis_group_arg}.csv")
   )
 )

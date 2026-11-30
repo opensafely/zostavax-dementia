@@ -12,28 +12,28 @@ vaccine_name <- "zostavax"
 # get command-line parameters ----
 args <- commandArgs(trailingOnly = TRUE)
 if (length(args) == 0) {
-  analysis <- "main" # main, 2010, 2016
+  threshold_year <- "2013" # 2013, 2010, 2016
 } else {
-  analysis <- args[[1]]
+  threshold_year <- args[[1]]
 }
 
 # ensure skim outputs do not wrap to new line
 options(width = 200)
 
 # define threshold dates
-if (analysis == "main") {
+if (threshold_year == "2013") {
   dob_threshold_date <- as.Date("1933-09-01")
   threshold_date <- as.Date("2013-09-01")
   end_date <- threshold_date + years(12) - days(1)
 }
 
-if (analysis == "2010") {
+if (threshold_year == "2010") {
   dob_threshold_date <- as.Date("1933-09-01") + years(-3)
   threshold_date <- as.Date("2013-09-01") + years(-3)
   end_date <- threshold_date + years(12) - days(1)
 }
 
-if (analysis == "2016") {
+if (threshold_year == "2016") {
   dob_threshold_date <- as.Date("1933-09-01") + years(3)
   threshold_date <- as.Date("2013-09-01") + years(3)
   end_date <- threshold_date + years(12) - days(1)
@@ -46,7 +46,7 @@ source(here::here("analysis", "common_code", "utility.R"))
 source(here::here("analysis", "common_code", "descriptives.R"))
 
 # create output directory ----
-output_dir <- here("output", vaccine_name, "descriptives", analysis)
+output_dir <- here("output", vaccine_name, "descriptives", threshold_year)
 fs::dir_create(output_dir)
 
 # read and prepare data ----
@@ -54,7 +54,7 @@ df_processed <- read_feather(here(
   "output",
   vaccine_name,
   "processed",
-  glue("dataset_processed_{vaccine_name}_{analysis}.arrow")
+  glue("dataset_processed_{vaccine_name}_{threshold_year}.arrow")
 ))
 
 # add some variables convenient for descriptives
@@ -63,7 +63,7 @@ df_processed <-
   mutate(
     age = as.numeric(age),
     age_fct = as.factor(age),
-    eligibility = .data[[glue("zostavax_eligibility_{analysis}")]],
+    eligibility = .data[[glue("zostavax_eligibility_{threshold_year}")]],
     month_of_birth = floor_date(date_of_birth, "month"), # this should be an identity because currently in OS birth dates are rounded down to 1st of the month
     month_of_birth_fct = fct_reorder(
       scales::label_date(format = "%b '%y")(month_of_birth),
@@ -87,11 +87,11 @@ capture.output(
 )
 
 # create core analysis dataset with exclusions applied
-if (analysis == "main") {
+if (threshold_year == "2013") {
   df_analysis <-
     df_processed |>
     filter(no_common_exclusions)
-} else if (analysis %in% c("2010", "2016")) {
+} else if (threshold_year %in% c("2010", "2016")) {
   df_analysis <-
     df_processed |>
     filter(no_exclusions_control)
@@ -196,7 +196,7 @@ table_balance <-
 write_csv(table_balance, fs::path(output_dir, "table_balance.csv"))
 
 
-if (analysis == "main") {
+if (threshold_year == "2013") {
   # For main analysis only
   # as table of baseline differences above, but INCLUDING people who may have prior dementia diagnosis
 
@@ -318,7 +318,7 @@ df_analysis |>
 # Cumulative incidence of vaccination since index date ----
 # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # #
 
-if (analysis %in% c("main", "2010")) {
+if (threshold_year %in% c("2013", "2010")) {
   # Cumulative uptake of Zostavax by age in months up to one year after the threshold date
   cumulative_events(df_analysis |> filter(between(age, 79, 80)), "month_of_birth_fct", precision=7, start_date = threshold_date, index_date = threshold_date, 52*7, "zostavax_date_1", "Zostavax by month")
 
@@ -347,18 +347,18 @@ cumulative_events(df_analysis, "eligibility", precision=7, start_date = threshol
 cumulative_events(df_analysis, "eligibility", precision=7, start_date = threshold_date, index_date = index_date, 365, "neuralgia_first_date_after", "Neuralgia")
 cumulative_events(df_analysis, "eligibility", precision=7, start_date = threshold_date, index_date = index_date, 365, "neuralgia_gp_first_date_after", "Neuralgia (GP only)")
 
-if (analysis == "main") {
+if (threshold_year == "2013") {
   cumulative_events(df_analysis |> filter(!dementia_exclude_before_threshold), "eligibility", precision=7, start_date = threshold_date, index_date = index_date, 365, "alzheimers_first_date_ever", "Alzheimers dementia")
   cumulative_events(df_analysis |> filter(!dementia_exclude_before_threshold), "eligibility", precision=7, start_date = threshold_date, index_date = index_date, 365, "vascular_first_date_ever", "Vascular dementia")
   cumulative_events(df_analysis |> filter(!dementia_exclude_before_threshold), "eligibility", precision=7, start_date = threshold_date, index_date = index_date, 365, "dementia_charlson_first_date_ever", "Dementia (Charlson)")
   cumulative_events(df_analysis |> filter(!dementia_exclude_before_threshold), "eligibility", precision=7, start_date = threshold_date, index_date = index_date, 365, "dementia_gp_first_date_ever", "Dementia (GP only)")
-} else if (analysis %in% c("2010", "2016")) {
+} else if (threshold_year %in% c("2010", "2016")) {
   cumulative_events(df_analysis, "eligibility", precision=7, start_date = threshold_date, index_date = index_date, 365, "alzheimers_first_date_ever", "Alzheimers dementia")
   cumulative_events(df_analysis, "eligibility", precision=7, start_date = threshold_date, index_date = index_date, 365, "vascular_first_date_ever", "Vascular dementia")
   cumulative_events(df_analysis, "eligibility", precision=7, start_date = threshold_date, index_date = index_date, 365, "dementia_charlson_first_date_ever", "Dementia (Charlson)")
   cumulative_events(df_analysis, "eligibility", precision=7, start_date = threshold_date, index_date = index_date, 365, "dementia_gp_first_date_ever", "Dementia (GP only)")
 }
-if (analysis == "main") {
+if (threshold_year == "2013") {
   cumulative_events(df_analysis |> filter(!asthma_before_threshold), "eligibility", precision=7, start_date = threshold_date, index_date = index_date, 365, "asthma_gp_first_date_ever", "Asthma")
   cumulative_events(df_analysis |> filter(!afib_before_threshold), "eligibility", precision=7, start_date = threshold_date, index_date = index_date, 365, "afib_gp_first_date_ever", "Atrial fibrillation")
   cumulative_events(df_analysis |> filter(!chd_before_threshold), "eligibility", precision=7, start_date = threshold_date, index_date = index_date, 365, "chd_gp_first_date_ever", "Coronary heart disease")
@@ -394,7 +394,7 @@ yearly_cumulative_incidence_by_dob(df_analysis, dob_threshold_date, threshold_da
 yearly_cumulative_incidence_by_dob(df_analysis, dob_threshold_date, threshold_date, index_date, time_horizon_years=12, "date_of_death_gp", "All-cause death (TPP only)")
 
 
-if (analysis == "main") {
+if (threshold_year == "2013") {
   # other covariates - start follow-up from index date
   yearly_cumulative_incidence_by_dob(df_analysis |> filter(!asthma_before_threshold), dob_threshold_date, threshold_date, index_date, time_horizon_years=12, "asthma_gp_first_date_ever", "Asthma")
   yearly_cumulative_incidence_by_dob(df_analysis |> filter(!afib_before_threshold), dob_threshold_date, threshold_date, index_date, time_horizon_years=12, "afib_gp_first_date_ever", "Atrial fibrillation")

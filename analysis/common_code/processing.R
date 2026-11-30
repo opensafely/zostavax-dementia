@@ -5,24 +5,42 @@ library(fs)
 library(here)
 library(lubridate)
 
-processing <- function(threshold_date, index_date, vaccine_name, analysis) {
-  
+processing <- function(
+  threshold_date,
+  index_date,
+  vaccine_name,
+  threshold_year
+) {
   control_conditions <- c(
-    "asthma", "afib", "chd", "ckd",
-    "copd", "depression", "t2dm",
-    "epilepsy", "hf", "hypothyroid",
-    "smi", "obese", "osteoporosis",
-    "pad", "ra"
+    "asthma",
+    "afib",
+    "chd",
+    "ckd",
+    "copd",
+    "depression",
+    "t2dm",
+    "epilepsy",
+    "hf",
+    "hypothyroid",
+    "smi",
+    "obese",
+    "osteoporosis",
+    "pad",
+    "ra"
   )
   control_date_cols <- setNames(
     paste0(control_conditions, "_gp_first_date_ever"),
     control_conditions
   )
-  
+
   df <- read_feather(
-    here::here("output", vaccine_name, paste0("dataset_",vaccine_name,"_",analysis,".arrow"))
+    here::here(
+      "output",
+      vaccine_name,
+      paste0("dataset_", vaccine_name, "_", threshold_year, ".arrow")
     )
-  
+  )
+
   processed_df <- df %>%
     mutate(
       across(contains("date"), as.Date),
@@ -41,7 +59,7 @@ processing <- function(threshold_date, index_date, vaccine_name, analysis) {
       ) |
         zostavax_eligibility_20130901,
 
-      zostavax_eligibility_main = zostavax_eligibility_20130901,
+      zostavax_eligibility_2013 = zostavax_eligibility_20130901,
       zostavax_eligibility_2010 = between(
         date_of_birth,
         as.Date("1933-09-02") + years(-3),
@@ -286,12 +304,13 @@ processing <- function(threshold_date, index_date, vaccine_name, analysis) {
   arrow::write_feather(
     processed_df,
     here::here(
-      "output", vaccine_name, "processed",
-      paste0("dataset_processed_", vaccine_name, "_", analysis, ".arrow")
-      ),
-    compression="zstd"
-    )
+      "output",
+      vaccine_name,
+      "processed",
+      paste0("dataset_processed_", vaccine_name, "_", threshold_year, ".arrow")
+    ),
+    compression = "zstd"
+  )
 
-    return(processed_df)
-  
+  return(processed_df)
 }

@@ -23,11 +23,27 @@ analyses <- read_csv(glue("lib/{vaccine_name}.csv"))
 # Extract population and analysis groups from analyses ----
 populations <- unique(analyses$population)
 analysis_groups <- unique(analyses$analysis_group)
-population_analysis_group <- unique(paste0(
+threshold_year_population_analysis_group <- unique(paste0(
+  analyses$threshold_year,
+  "-",
   analyses$population,
   "-",
   analyses$analysis_group
 ))
+
+threshold_year_population <- unique(paste0(
+  analyses$threshold_year,
+  "-",
+  analyses$population
+))
+
+final_output_needs <- as.list(unique(paste0(
+  "rd_analysis_",
+  analyses$threshold_year,
+  "_",
+  analyses$analysis_group
+)))
+as.list(paste0("rd_analysis_", analysis_groups))
 
 # Specify defaults ----
 defaults_list <- list(
@@ -95,18 +111,20 @@ count_run_elements <- function(x) {
 
 # Create project-specific functions
 
-## Create make_population function ----
-make_population <- function(vax, population) {
+make_population <- function(vax, threshold_year_population) {
+  threshold_year <- strsplit(threshold_year_population, split = "-")[[1]][1]
+  population <- strsplit(threshold_year_population, split = "-")[[1]][2]
+
   splice(
     action(
-      name = glue("rd_populations_{population}"),
+      name = glue("rd_populations_{threshold_year}_{population}"),
       run = glue(
-        "r:v3 analysis/{vaccine_name}/3_{vaccine_name}_rd_populations.R {population}"
+        "r:v3 analysis/{vaccine_name}/3_{vaccine_name}_rd_populations.R {threshold_year} {population}"
       ),
       needs = list(glue("process_{vaccine_name}")),
       highly_sensitive = list(
         population = glue(
-          "output/{vaccine_name}/populations/dataset_analysis_{vaccine_name}_main_{population}.arrow"
+          "output/{vaccine_name}/populations/dataset_analysis_{vaccine_name}_{threshold_year}_{population}.arrow"
         )
       )
     )
@@ -114,24 +132,34 @@ make_population <- function(vax, population) {
 }
 
 ## Create run_rd_analysis function ----
-run_rd_analysis <- function(vax, population_analysis_group) {
-  population <- strsplit(population_analysis_group, split = "-")[[1]][1]
-  analysis_group <- strsplit(population_analysis_group, split = "-")[[1]][2]
+run_rd_analysis <- function(vax, threshold_year_population_analysis_group) {
+  threshold_year <- strsplit(
+    threshold_year_population_analysis_group,
+    split = "-"
+  )[[1]][1]
+  population <- strsplit(
+    threshold_year_population_analysis_group,
+    split = "-"
+  )[[1]][2]
+  analysis_group <- strsplit(
+    threshold_year_population_analysis_group,
+    split = "-"
+  )[[1]][3]
   splice(
     action(
       name = glue(
-        "rd_analysis_{analysis_group}"
+        "rd_analysis_{threshold_year}_{analysis_group}"
       ),
       run = glue(
-        "r:v3 analysis/{vaccine_name}/5_{vaccine_name}_rd_analysis.R {population} {analysis_group}"
+        "r:v3 analysis/{vaccine_name}/5_{vaccine_name}_rd_analysis.R {threshold_year} {population} {analysis_group}"
       ),
       needs = list(
-        glue("rd_populations_{population}"),
+        glue("rd_populations_{threshold_year}_{population}"),
         glue("rd_msebw_{vaccine_name}")
       ),
       moderately_sensitive = list(
         results = glue(
-          "output/{vaccine_name}/results/rd_results_{analysis_group}.csv"
+          "output/{vaccine_name}/results/rd_results_{threshold_year}_{analysis_group}.csv"
         )
       )
     )
@@ -155,12 +183,12 @@ actions_list <- splice(
   comment("Generate datasets"),
 
   action(
-    name = glue("generate_dataset_{vaccine_name}_main"),
+    name = glue("generate_dataset_{vaccine_name}_2013"),
     run = glue(
       "ehrql:v1 generate-dataset analysis/dataset_definition.py --output output/{vaccine_name}/dataset_{vaccine_name}_2013.arrow --dummy-data-file analysis/dummy_data/dummy_dataset_{vaccine_name}_2013.arrow -- --threshold_date {threshold_date} --min_dob {min_dob} --max_dob {max_dob} --vaccine_name {vaccine_name}"
     ),
     highly_sensitive = list(
-      data = glue("output/{vaccine_name}/dataset_{vaccine_name}_main.arrow")
+      data = glue("output/{vaccine_name}/dataset_{vaccine_name}_2013.arrow")
     )
   ),
 
@@ -190,7 +218,7 @@ actions_list <- splice(
     name = glue("process_{vaccine_name}"),
     run = glue("r:v3 analysis/{vaccine_name}/0_{vaccine_name}_processing.R"),
     needs = list(
-      glue("generate_dataset_{vaccine_name}_main"),
+      glue("generate_dataset_{vaccine_name}_2013"),
       glue("generate_dataset_{vaccine_name}_2010"),
       glue("generate_dataset_{vaccine_name}_2016")
     ),
@@ -217,15 +245,15 @@ actions_list <- splice(
   comment("Descriptives"),
 
   action(
-    name = glue("descriptive_analysis_{vaccine_name}_main"),
+    name = glue("descriptive_analysis_{vaccine_name}_2013"),
     run = glue(
-      "r:v3 analysis/{vaccine_name}/2_{vaccine_name}_descriptives.R main"
+      "r:v3 analysis/{vaccine_name}/2_{vaccine_name}_descriptives.R 2013"
     ),
     needs = list(glue("process_{vaccine_name}")),
     moderately_sensitive = list(
-      txt = glue("output/{vaccine_name}/descriptives/main/*.txt"),
-      csv = glue("output/{vaccine_name}/descriptives/main/*.csv"),
-      png = glue("output/{vaccine_name}/descriptives/main/*.png")
+      txt = glue("output/{vaccine_name}/descriptives/2013/*.txt"),
+      csv = glue("output/{vaccine_name}/descriptives/2013/*.csv"),
+      png = glue("output/{vaccine_name}/descriptives/2013/*.png")
     )
   ),
 
@@ -260,11 +288,11 @@ actions_list <- splice(
   splice(
     unlist(
       lapply(
-        populations,
+        threshold_year_population,
         function(x) {
           make_population(
             vax = glue("{vaccine_name}"),
-            population = x
+            threshold_year_population = x
           )
         }
       ),
@@ -277,7 +305,7 @@ actions_list <- splice(
   action(
     name = glue("rd_msebw_{vaccine_name}"),
     run = glue("r:v3 analysis/{vaccine_name}/4_{vaccine_name}_rd_msebw.R"),
-    needs = list("rd_populations_general"),
+    needs = list("rd_populations_2013_general"),
     moderately_sensitive = list(
       msebw = glue("output/{vaccine_name}/setup/rd_msebw.csv")
     )
@@ -288,11 +316,11 @@ actions_list <- splice(
   splice(
     unlist(
       lapply(
-        population_analysis_group,
+        threshold_year_population_analysis_group,
         function(x) {
           run_rd_analysis(
             vax = glue("{vaccine_name}"),
-            population_analysis_group = x
+            threshold_year_population_analysis_group = x
           )
         }
       ),
@@ -305,7 +333,7 @@ actions_list <- splice(
   action(
     name = glue("rd_output_{vaccine_name}"),
     run = glue("r:v3 analysis/{vaccine_name}/6_{vaccine_name}_rd_output.R"),
-    needs = as.list(paste0("rd_analysis_", analysis_groups)),
+    needs = final_output_needs,
     moderately_sensitive = list(
       output = glue("output/{vaccine_name}/output/rd_results.csv"),
       output_rounded = glue(
