@@ -157,7 +157,7 @@ actions_list <- splice(
   action(
     name = glue("generate_dataset_{vaccine_name}_main"),
     run = glue(
-      "ehrql:v1 generate-dataset analysis/dataset_definition.py --output output/{vaccine_name}/dataset_{vaccine_name}_main.arrow --dummy-data-file analysis/dummy_data/dummy_dataset_{vaccine_name}.arrow -- --threshold_date {threshold_date} --min_dob {min_dob} --max_dob {max_dob} --vaccine_name {vaccine_name}"
+      "ehrql:v1 generate-dataset analysis/dataset_definition.py --output output/{vaccine_name}/dataset_{vaccine_name}_2013.arrow --dummy-data-file analysis/dummy_data/dummy_dataset_{vaccine_name}_2013.arrow -- --threshold_date {threshold_date} --min_dob {min_dob} --max_dob {max_dob} --vaccine_name {vaccine_name}"
     ),
     highly_sensitive = list(
       data = glue("output/{vaccine_name}/dataset_{vaccine_name}_main.arrow")
@@ -167,7 +167,7 @@ actions_list <- splice(
   action(
     name = glue("generate_dataset_{vaccine_name}_2010"),
     run = glue(
-      "ehrql:v1 generate-dataset analysis/dataset_definition.py --output output/{vaccine_name}/dataset_{vaccine_name}_2010.arrow --dummy-data-file analysis/dummy_data/dummy_dataset_{vaccine_name}.arrow -- --threshold_date {threshold_date_minus3} --min_dob {min_dob} --max_dob {max_dob} --vaccine_name {vaccine_name}"
+      "ehrql:v1 generate-dataset analysis/dataset_definition.py --output output/{vaccine_name}/dataset_{vaccine_name}_2010.arrow --dummy-data-file analysis/dummy_data/dummy_dataset_{vaccine_name}_2010.arrow -- --threshold_date {threshold_date_minus3} --min_dob {min_dob} --max_dob {max_dob} --vaccine_name {vaccine_name}"
     ),
     highly_sensitive = list(
       data = glue("output/{vaccine_name}/dataset_{vaccine_name}_2010.arrow")
@@ -177,7 +177,7 @@ actions_list <- splice(
   action(
     name = glue("generate_dataset_{vaccine_name}_2016"),
     run = glue(
-      "ehrql:v1 generate-dataset analysis/dataset_definition.py --output output/{vaccine_name}/dataset_{vaccine_name}_2016.arrow --dummy-data-file analysis/dummy_data/dummy_dataset_{vaccine_name}.arrow -- --threshold_date {threshold_date_plus3} --min_dob {min_dob} --max_dob {max_dob} --vaccine_name {vaccine_name}"
+      "ehrql:v1 generate-dataset analysis/dataset_definition.py --output output/{vaccine_name}/dataset_{vaccine_name}_2016.arrow --dummy-data-file analysis/dummy_data/dummy_dataset_{vaccine_name}_2016.arrow -- --threshold_date {threshold_date_plus3} --min_dob {min_dob} --max_dob {max_dob} --vaccine_name {vaccine_name}"
     ),
     highly_sensitive = list(
       data = glue("output/{vaccine_name}/dataset_{vaccine_name}_2016.arrow")
