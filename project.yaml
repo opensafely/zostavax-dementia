@@ -10,8 +10,8 @@ actions:
   ## Generate datasets 
 
   generate_dataset_zostavax_main:
-    run: ehrql:v1 generate-dataset analysis/dataset_definition.py --output output/zostavax/dataset_zostavax_main.arrow
-      --dummy-data-file analysis/dummy_data/dummy_dataset_zostavax.arrow -- --threshold_date
+    run: ehrql:v1 generate-dataset analysis/dataset_definition.py --output output/zostavax/dataset_zostavax_2013.arrow
+      --dummy-data-file analysis/dummy_data/dummy_dataset_zostavax_2013.arrow -- --threshold_date
       2013-09-01 --min_dob 1920-09-01 --max_dob 1948-09-01 --vaccine_name zostavax
     outputs:
       highly_sensitive:
@@ -19,7 +19,7 @@ actions:
 
   generate_dataset_zostavax_2010:
     run: ehrql:v1 generate-dataset analysis/dataset_definition.py --output output/zostavax/dataset_zostavax_2010.arrow
-      --dummy-data-file analysis/dummy_data/dummy_dataset_zostavax.arrow -- --threshold_date
+      --dummy-data-file analysis/dummy_data/dummy_dataset_zostavax_2010.arrow -- --threshold_date
       2010-09-01 --min_dob 1920-09-01 --max_dob 1948-09-01 --vaccine_name zostavax
     outputs:
       highly_sensitive:
@@ -27,7 +27,7 @@ actions:
 
   generate_dataset_zostavax_2016:
     run: ehrql:v1 generate-dataset analysis/dataset_definition.py --output output/zostavax/dataset_zostavax_2016.arrow
-      --dummy-data-file analysis/dummy_data/dummy_dataset_zostavax.arrow -- --threshold_date
+      --dummy-data-file analysis/dummy_data/dummy_dataset_zostavax_2016.arrow -- --threshold_date
       2016-09-01 --min_dob 1920-09-01 --max_dob 1948-09-01 --vaccine_name zostavax
     outputs:
       highly_sensitive:
