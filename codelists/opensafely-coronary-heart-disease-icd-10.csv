@@ -1,4 +1,9 @@
 code,term
+I20,Angina pectoris
+I200,Unstable angina
+I201,Angina pectoris with documented spasm
+I208,Other forms of angina pectoris
+I209,"Angina pectoris, unspecified"
 I21,Acute myocardial infarction
 I210,Acute transmural myocardial infarction of anterior wall
 I211,Acute transmural myocardial infarction of inferior wall
@@ -25,7 +30,6 @@ I240,Coronary thrombosis not resulting in myocardial infarction
 I241,Dressler syndrome
 I248,Other forms of acute ischaemic heart disease
 I249,"Acute ischaemic heart disease, unspecified"
-I25,Chronic ischaemic heart disease
 I250,"Atherosclerotic cardiovascular disease, so described"
 I251,Atherosclerotic heart disease
 I252,Old myocardial infarction
@@ -33,4 +37,3 @@ I255,Ischaemic cardiomyopathy
 I256,Silent myocardial ischaemia
 I258,Other forms of chronic ischaemic heart disease
 I259,"Chronic ischaemic heart disease, unspecified"
-Z034,Observation for suspected myocardial infarction

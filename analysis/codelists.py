@@ -188,7 +188,7 @@ depression_snomed = codelist_from_csv(
     column = "code"
 )
 depression_icd10 = codelist_from_csv(
-     "codelists/user-elsie_horne-depression_icd10.csv",
+     "codelists/opensafely-depression-icd-10.csv",
     column = "code"
 )   
 epilepsy_snomed = codelist_from_csv(
@@ -212,26 +212,17 @@ hypothyroid_snomed = codelist_from_csv(
     column = "code"
 )
 hypothyroid_icd10 = codelist_from_csv(
-    "codelists/user-anschaf-hypothyroidism-icd-10.csv",
+    "codelists/opensafely-hypothyroidism-icd-10.csv",
     column = "code"
 )
 smi_snomed = codelist_from_csv(
     "codelists/opensafely-severe-mental-illness.csv",
     column = "code"
 )
-schizo_icd10 = codelist_from_csv(
-    "codelists/user-kurttaylor-schizophrenia_icd10.csv",
+smi_icd10 = codelist_from_csv(
+    "codelists/opensafely-severe-mental-illness-icd-10.csv",
     column = "code"
 )
-psychosis_icd10 = codelist_from_csv(
-    "codelists/user-kurttaylor-other-psychotic_disorders_icd10.csv",
-    column = "code"
-)
-bipolar_icd10 = codelist_from_csv(
-    "codelists/user-kurttaylor-bipolar_and_mood_disorders_icd10.csv",
-    column = "code"
-)
-smi_icd10 = schizo_icd10 + psychosis_icd10 + bipolar_icd10
 
 osteoporosis_snomed = codelist_from_csv(
     "codelists/nhsd-primary-care-domain-refsets-osteo_cod.csv",
@@ -246,7 +237,7 @@ obese_snomed = codelist_from_csv(
     column = "code"
 )
 obese_icd10 = codelist_from_csv(
-     "codelists/user-elsie_horne-bmi_obesity_icd10.csv",
+     "codelists/opensafely-obesity-icd-10.csv",
     column = "code"
 )   
 pad_snomed = codelist_from_csv(
@@ -254,7 +245,7 @@ pad_snomed = codelist_from_csv(
     column = "code"
 )
 pad_icd10 = codelist_from_csv(
-    "codelists/user-anschaf-peripheral-arterial-disease-icd-10.csv",
+    "codelists/opensafely-peripheral-arterial-disease-icd-10.csv",
     column = "code"
 )
 ra_snomed = codelist_from_csv(
@@ -277,7 +268,7 @@ tia_snomed = codelist_from_csv(
     column = "code"
 )   
 tia_icd10 = codelist_from_csv(
-    "codelists/opensafely-transient-ischaemic-attack-secondary-care.csv",
+    "codelists/opensafely-transient-ischaemic-attack-tia-icd-10.csv",
     column = "code"
 )
 chd_snomed = codelist_from_csv(
@@ -285,7 +276,7 @@ chd_snomed = codelist_from_csv(
     column = "code"
 )
 chd_icd10 = codelist_from_csv(
-    "codelists/user-markdrussell-coronary-heart-disease-secondary-care.csv",
+    "codelists/opensafely-coronary-heart-disease-icd-10.csv",
     column = "code"
 )
 hypertension_snomed = codelist_from_csv(
@@ -329,6 +320,6 @@ cognitive_impairment_snomed = codelist_from_csv(
     column = "code"
 )
 cognitive_impairment_icd10 = codelist_from_csv(
-    "codelists/user-anschaf-cognitive-impairment-icd-10.csv",
+    "codelists/user-chriswood-cognitive-impairment-icd-10.csv",
     column = "code"
 )
