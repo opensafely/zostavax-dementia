@@ -43,7 +43,6 @@ final_output_needs <- as.list(unique(paste0(
   "_",
   analyses$analysis_group
 )))
-as.list(paste0("rd_analysis_", analysis_groups))
 
 # Specify defaults ----
 defaults_list <- list(
