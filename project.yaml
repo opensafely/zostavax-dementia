@@ -7,33 +7,28 @@ actions:
   ## This file is created by create_project_actions.R 
   ## Edit and run create_project_actions.R to update the project.yaml 
   ## # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # 
-  ## Generate dataset 
+  ## Generate datasets 
 
-  generate_dataset_zostavax_main:
-    run: ehrql:v1 generate-dataset analysis/dataset_definition.py --output output/zostavax/dataset_zostavax_main.arrow
-      --dummy-data-file analysis/dummy_data/dummy_dataset_zostavax.arrow -- --threshold_date
-      2013-09-01 --min_dob 1920-09-01 --max_dob 1948-09-01
-      --vaccine_name zostavax
+  generate_dataset_zostavax_2013:
+    run: ehrql:v1 generate-dataset analysis/dataset_definition.py --output output/zostavax/dataset_zostavax_2013.arrow
+      --dummy-data-file analysis/dummy_data/dummy_dataset_zostavax_2013.arrow -- --threshold_date
+      2013-09-01 --min_dob 1920-09-01 --max_dob 1948-09-01 --vaccine_name zostavax
     outputs:
       highly_sensitive:
-        data: output/zostavax/dataset_zostavax_main.arrow
+        data: output/zostavax/dataset_zostavax_2013.arrow
 
   generate_dataset_zostavax_2010:
     run: ehrql:v1 generate-dataset analysis/dataset_definition.py --output output/zostavax/dataset_zostavax_2010.arrow
-      --dummy-data-file analysis/dummy_data/dummy_dataset_zostavax.arrow 
-      --
-      --threshold_date 2010-09-01 --min_dob 1920-09-01 --max_dob 1948-09-01
-      --vaccine_name zostavax
+      --dummy-data-file analysis/dummy_data/dummy_dataset_zostavax_2010.arrow -- --threshold_date
+      2010-09-01 --min_dob 1920-09-01 --max_dob 1948-09-01 --vaccine_name zostavax
     outputs:
       highly_sensitive:
         data: output/zostavax/dataset_zostavax_2010.arrow
-  
+
   generate_dataset_zostavax_2016:
     run: ehrql:v1 generate-dataset analysis/dataset_definition.py --output output/zostavax/dataset_zostavax_2016.arrow
-      --dummy-data-file analysis/dummy_data/dummy_dataset_zostavax.arrow 
-      --
-      --threshold_date 2016-09-01 --min_dob 1920-09-01 --max_dob 1948-09-01
-      --vaccine_name zostavax
+      --dummy-data-file analysis/dummy_data/dummy_dataset_zostavax_2016.arrow -- --threshold_date
+      2016-09-01 --min_dob 1920-09-01 --max_dob 1948-09-01 --vaccine_name zostavax
     outputs:
       highly_sensitive:
         data: output/zostavax/dataset_zostavax_2016.arrow
@@ -41,9 +36,9 @@ actions:
   ## Process dataset 
 
   process_zostavax:
-    run: r:v2 analysis/zostavax/0_zostavax_processing.R
+    run: r:v3 analysis/zostavax/0_zostavax_processing.R
     needs:
-    - generate_dataset_zostavax_main 
+    - generate_dataset_zostavax_2013
     - generate_dataset_zostavax_2010
     - generate_dataset_zostavax_2016
     outputs:
@@ -53,7 +48,7 @@ actions:
   ## Flow chart 
 
   flow_chart_zostavax:
-    run: r:v2 analysis/zostavax/1_zostavax_flow_chart.R
+    run: r:v3 analysis/zostavax/1_zostavax_flow_chart.R
     needs:
     - process_zostavax
     outputs:
@@ -62,18 +57,18 @@ actions:
 
   ## Descriptives 
 
-  descriptive_analysis_zostavax_main:
-    run: r:v2 analysis/zostavax/2_zostavax_descriptives.R main
+  descriptive_analysis_zostavax_2013:
+    run: r:v3 analysis/zostavax/2_zostavax_descriptives.R 2013
     needs:
     - process_zostavax
     outputs:
       moderately_sensitive:
-        txt: output/zostavax/descriptives/main/*.txt
-        csv: output/zostavax/descriptives/main/*.csv
-        png: output/zostavax/descriptives/main/*.png
-  
+        txt: output/zostavax/descriptives/2013/*.txt
+        csv: output/zostavax/descriptives/2013/*.csv
+        png: output/zostavax/descriptives/2013/*.png
+
   descriptive_analysis_zostavax_2010:
-    run: r:v2 analysis/zostavax/2_zostavax_descriptives.R 2010
+    run: r:v3 analysis/zostavax/2_zostavax_descriptives.R 2010
     needs:
     - process_zostavax
     outputs:
@@ -81,9 +76,9 @@ actions:
         txt: output/zostavax/descriptives/2010/*.txt
         csv: output/zostavax/descriptives/2010/*.csv
         png: output/zostavax/descriptives/2010/*.png
-  
+
   descriptive_analysis_zostavax_2016:
-    run: r:v2 analysis/zostavax/2_zostavax_descriptives.R 2016
+    run: r:v3 analysis/zostavax/2_zostavax_descriptives.R 2016
     needs:
     - process_zostavax
     outputs:
@@ -91,239 +86,284 @@ actions:
         txt: output/zostavax/descriptives/2016/*.txt
         csv: output/zostavax/descriptives/2016/*.csv
         png: output/zostavax/descriptives/2016/*.png
-  
 
   ## Define populations 
 
-  rd_populations_general:
-    run: r:v2 analysis/zostavax/3_zostavax_rd_populations.R general
+  rd_populations_2013_general:
+    run: r:v3 analysis/zostavax/3_zostavax_rd_populations.R 2013 general
     needs:
     - process_zostavax
     outputs:
       highly_sensitive:
-        population: output/zostavax/populations/dataset_analysis_zostavax_main_general.arrow
+        population: output/zostavax/populations/dataset_analysis_zostavax_2013_general.arrow
 
-  rd_populations_aged77_82:
-    run: r:v2 analysis/zostavax/3_zostavax_rd_populations.R aged77_82
+  rd_populations_2013_aged77_82:
+    run: r:v3 analysis/zostavax/3_zostavax_rd_populations.R 2013 aged77_82
     needs:
     - process_zostavax
     outputs:
       highly_sensitive:
-        population: output/zostavax/populations/dataset_analysis_zostavax_main_aged77_82.arrow
+        population: output/zostavax/populations/dataset_analysis_zostavax_2013_aged77_82.arrow
 
-  rd_populations_aged78_81:
-    run: r:v2 analysis/zostavax/3_zostavax_rd_populations.R aged78_81
+  rd_populations_2013_aged78_81:
+    run: r:v3 analysis/zostavax/3_zostavax_rd_populations.R 2013 aged78_81
     needs:
     - process_zostavax
     outputs:
       highly_sensitive:
-        population: output/zostavax/populations/dataset_analysis_zostavax_main_aged78_81.arrow
+        population: output/zostavax/populations/dataset_analysis_zostavax_2013_aged78_81.arrow
 
-  rd_populations_reduced_excl:
-    run: r:v2 analysis/zostavax/3_zostavax_rd_populations.R reduced_excl
+  rd_populations_2010_reduced_excl:
+    run: r:v3 analysis/zostavax/3_zostavax_rd_populations.R 2010 reduced_excl
     needs:
     - process_zostavax
     outputs:
       highly_sensitive:
-        population: output/zostavax/populations/dataset_analysis_zostavax_main_reduced_excl.arrow
+        population: output/zostavax/populations/dataset_analysis_zostavax_2010_reduced_excl.arrow
 
-  rd_populations_cogimp_no:
-    run: r:v2 analysis/zostavax/3_zostavax_rd_populations.R cogimp_no
+  rd_populations_2013_reduced_excl:
+    run: r:v3 analysis/zostavax/3_zostavax_rd_populations.R 2013 reduced_excl
     needs:
     - process_zostavax
     outputs:
       highly_sensitive:
-        population: output/zostavax/populations/dataset_analysis_zostavax_main_cogimp_no.arrow
+        population: output/zostavax/populations/dataset_analysis_zostavax_2013_reduced_excl.arrow
 
-  rd_populations_cogimp_yes:
-    run: r:v2 analysis/zostavax/3_zostavax_rd_populations.R cogimp_yes
+  rd_populations_2016_reduced_excl:
+    run: r:v3 analysis/zostavax/3_zostavax_rd_populations.R 2016 reduced_excl
     needs:
     - process_zostavax
     outputs:
       highly_sensitive:
-        population: output/zostavax/populations/dataset_analysis_zostavax_main_cogimp_yes.arrow
+        population: output/zostavax/populations/dataset_analysis_zostavax_2016_reduced_excl.arrow
 
-  rd_populations_men:
-    run: r:v2 analysis/zostavax/3_zostavax_rd_populations.R men
+  rd_populations_2013_cogimp_no:
+    run: r:v3 analysis/zostavax/3_zostavax_rd_populations.R 2013 cogimp_no
     needs:
     - process_zostavax
     outputs:
       highly_sensitive:
-        population: output/zostavax/populations/dataset_analysis_zostavax_main_men.arrow
+        population: output/zostavax/populations/dataset_analysis_zostavax_2013_cogimp_no.arrow
 
-  rd_populations_women:
-    run: r:v2 analysis/zostavax/3_zostavax_rd_populations.R women
+  rd_populations_2013_cogimp_yes:
+    run: r:v3 analysis/zostavax/3_zostavax_rd_populations.R 2013 cogimp_yes
     needs:
     - process_zostavax
     outputs:
       highly_sensitive:
-        population: output/zostavax/populations/dataset_analysis_zostavax_main_women.arrow
+        population: output/zostavax/populations/dataset_analysis_zostavax_2013_cogimp_yes.arrow
 
-  rd_populations_thresholdm_no:
-    run: r:v2 analysis/zostavax/3_zostavax_rd_populations.R thresholdm_no
+  rd_populations_2013_men:
+    run: r:v3 analysis/zostavax/3_zostavax_rd_populations.R 2013 men
     needs:
     - process_zostavax
     outputs:
       highly_sensitive:
-        population: output/zostavax/populations/dataset_analysis_zostavax_main_thresholdm_no.arrow
+        population: output/zostavax/populations/dataset_analysis_zostavax_2013_men.arrow
+
+  rd_populations_2013_women:
+    run: r:v3 analysis/zostavax/3_zostavax_rd_populations.R 2013 women
+    needs:
+    - process_zostavax
+    outputs:
+      highly_sensitive:
+        population: output/zostavax/populations/dataset_analysis_zostavax_2013_women.arrow
+
+  rd_populations_2013_thresholdm_no:
+    run: r:v3 analysis/zostavax/3_zostavax_rd_populations.R 2013 thresholdm_no
+    needs:
+    - process_zostavax
+    outputs:
+      highly_sensitive:
+        population: output/zostavax/populations/dataset_analysis_zostavax_2013_thresholdm_no.arrow
 
   ## Determine MSE optimal bandwidth 
 
   rd_msebw_zostavax:
-    run: r:v2 analysis/zostavax/4_zostavax_rd_msebw.R
+    run: r:v3 analysis/zostavax/4_zostavax_rd_msebw.R
     needs:
-    - rd_populations_general
+    - rd_populations_2013_general
     outputs:
       moderately_sensitive:
         msebw: output/zostavax/setup/rd_msebw.csv
 
   ## Run RD analyses 
 
-  rd_analysis_alt_kernel:
-    run: r:v2 analysis/zostavax/5_zostavax_rd_analysis.R general alt_kernel
+  rd_analysis_2013_alt_kernel:
+    run: r:v3 analysis/zostavax/5_zostavax_rd_analysis.R 2013 general alt_kernel
     needs:
-    - rd_populations_general
+    - rd_populations_2013_general
     - rd_msebw_zostavax
     outputs:
       moderately_sensitive:
-        results: output/zostavax/results/rd_results_alt_kernel.csv
+        results: output/zostavax/results/rd_results_2013_alt_kernel.csv
 
-  rd_analysis_alt_msebw:
-    run: r:v2 analysis/zostavax/5_zostavax_rd_analysis.R general alt_msebw
+  rd_analysis_2013_alt_msebw:
+    run: r:v3 analysis/zostavax/5_zostavax_rd_analysis.R 2013 general alt_msebw
     needs:
-    - rd_populations_general
+    - rd_populations_2013_general
     - rd_msebw_zostavax
     outputs:
       moderately_sensitive:
-        results: output/zostavax/results/rd_results_alt_msebw.csv
+        results: output/zostavax/results/rd_results_2013_alt_msebw.csv
 
-  rd_analysis_alt_outcome:
-    run: r:v2 analysis/zostavax/5_zostavax_rd_analysis.R general alt_outcome
+  rd_analysis_2013_alt_outcome:
+    run: r:v3 analysis/zostavax/5_zostavax_rd_analysis.R 2013 general alt_outcome
     needs:
-    - rd_populations_general
+    - rd_populations_2013_general
     - rd_msebw_zostavax
     outputs:
       moderately_sensitive:
-        results: output/zostavax/results/rd_results_alt_outcome.csv
+        results: output/zostavax/results/rd_results_2013_alt_outcome.csv
 
-  rd_analysis_alt_polynomial:
-    run: r:v2 analysis/zostavax/5_zostavax_rd_analysis.R general alt_polynomial
+  rd_analysis_2013_alt_polynomial:
+    run: r:v3 analysis/zostavax/5_zostavax_rd_analysis.R 2013 general alt_polynomial
     needs:
-    - rd_populations_general
+    - rd_populations_2013_general
     - rd_msebw_zostavax
     outputs:
       moderately_sensitive:
-        results: output/zostavax/results/rd_results_alt_polynomial.csv
+        results: output/zostavax/results/rd_results_2013_alt_polynomial.csv
 
-  rd_analysis_annual_fup:
-    run: r:v2 analysis/zostavax/5_zostavax_rd_analysis.R general annual_fup
+  rd_analysis_2013_annual_fup:
+    run: r:v3 analysis/zostavax/5_zostavax_rd_analysis.R 2013 general annual_fup
     needs:
-    - rd_populations_general
+    - rd_populations_2013_general
     - rd_msebw_zostavax
     outputs:
       moderately_sensitive:
-        results: output/zostavax/results/rd_results_annual_fup.csv
+        results: output/zostavax/results/rd_results_2013_annual_fup.csv
 
-  rd_analysis_fixed_bw_aged77_82:
-    run: r:v2 analysis/zostavax/5_zostavax_rd_analysis.R aged77_82 fixed_bw_aged77_82
+  rd_analysis_2013_fixed_bw_aged77_82:
+    run: r:v3 analysis/zostavax/5_zostavax_rd_analysis.R 2013 aged77_82 fixed_bw_aged77_82
     needs:
-    - rd_populations_aged77_82
+    - rd_populations_2013_aged77_82
     - rd_msebw_zostavax
     outputs:
       moderately_sensitive:
-        results: output/zostavax/results/rd_results_fixed_bw_aged77_82.csv
+        results: output/zostavax/results/rd_results_2013_fixed_bw_aged77_82.csv
 
-  rd_analysis_fixed_bw_aged78_81:
-    run: r:v2 analysis/zostavax/5_zostavax_rd_analysis.R aged78_81 fixed_bw_aged78_81
+  rd_analysis_2013_fixed_bw_aged78_81:
+    run: r:v3 analysis/zostavax/5_zostavax_rd_analysis.R 2013 aged78_81 fixed_bw_aged78_81
     needs:
-    - rd_populations_aged78_81
+    - rd_populations_2013_aged78_81
     - rd_msebw_zostavax
     outputs:
       moderately_sensitive:
-        results: output/zostavax/results/rd_results_fixed_bw_aged78_81.csv
+        results: output/zostavax/results/rd_results_2013_fixed_bw_aged78_81.csv
 
-  rd_analysis_primary:
-    run: r:v2 analysis/zostavax/5_zostavax_rd_analysis.R general primary
+  rd_analysis_2013_primary:
+    run: r:v3 analysis/zostavax/5_zostavax_rd_analysis.R 2013 general primary
     needs:
-    - rd_populations_general
+    - rd_populations_2013_general
     - rd_msebw_zostavax
     outputs:
       moderately_sensitive:
-        results: output/zostavax/results/rd_results_primary.csv
+        results: output/zostavax/results/rd_results_2013_primary.csv
 
-  rd_analysis_reduced_excl:
-    run: r:v2 analysis/zostavax/5_zostavax_rd_analysis.R reduced_excl reduced_excl
+  rd_analysis_2010_reduced_excl:
+    run: r:v3 analysis/zostavax/5_zostavax_rd_analysis.R 2010 reduced_excl reduced_excl
     needs:
-    - rd_populations_reduced_excl
+    - rd_populations_2010_reduced_excl
     - rd_msebw_zostavax
     outputs:
       moderately_sensitive:
-        results: output/zostavax/results/rd_results_reduced_excl.csv
+        results: output/zostavax/results/rd_results_2010_reduced_excl.csv
 
-  rd_analysis_sub_cogimp_no:
-    run: r:v2 analysis/zostavax/5_zostavax_rd_analysis.R cogimp_no sub_cogimp_no
+  rd_analysis_2013_reduced_excl:
+    run: r:v3 analysis/zostavax/5_zostavax_rd_analysis.R 2013 reduced_excl reduced_excl
     needs:
-    - rd_populations_cogimp_no
+    - rd_populations_2013_reduced_excl
     - rd_msebw_zostavax
     outputs:
       moderately_sensitive:
-        results: output/zostavax/results/rd_results_sub_cogimp_no.csv
+        results: output/zostavax/results/rd_results_2013_reduced_excl.csv
 
-  rd_analysis_sub_cogimp_yes:
-    run: r:v2 analysis/zostavax/5_zostavax_rd_analysis.R cogimp_yes sub_cogimp_yes
+  rd_analysis_2016_reduced_excl:
+    run: r:v3 analysis/zostavax/5_zostavax_rd_analysis.R 2016 reduced_excl reduced_excl
     needs:
-    - rd_populations_cogimp_yes
+    - rd_populations_2016_reduced_excl
     - rd_msebw_zostavax
     outputs:
       moderately_sensitive:
-        results: output/zostavax/results/rd_results_sub_cogimp_yes.csv
+        results: output/zostavax/results/rd_results_2016_reduced_excl.csv
 
-  rd_analysis_sub_sex_men:
-    run: r:v2 analysis/zostavax/5_zostavax_rd_analysis.R men sub_sex_men
+  rd_analysis_2013_sub_cogimp_no:
+    run: r:v3 analysis/zostavax/5_zostavax_rd_analysis.R 2013 cogimp_no sub_cogimp_no
     needs:
-    - rd_populations_men
+    - rd_populations_2013_cogimp_no
     - rd_msebw_zostavax
     outputs:
       moderately_sensitive:
-        results: output/zostavax/results/rd_results_sub_sex_men.csv
+        results: output/zostavax/results/rd_results_2013_sub_cogimp_no.csv
 
-  rd_analysis_sub_sex_women:
-    run: r:v2 analysis/zostavax/5_zostavax_rd_analysis.R women sub_sex_women
+  rd_analysis_2013_sub_cogimp_yes:
+    run: r:v3 analysis/zostavax/5_zostavax_rd_analysis.R 2013 cogimp_yes sub_cogimp_yes
     needs:
-    - rd_populations_women
+    - rd_populations_2013_cogimp_yes
     - rd_msebw_zostavax
     outputs:
       moderately_sensitive:
-        results: output/zostavax/results/rd_results_sub_sex_women.csv
+        results: output/zostavax/results/rd_results_2013_sub_cogimp_yes.csv
 
-  rd_analysis_thresholdm_no:
-    run: r:v2 analysis/zostavax/5_zostavax_rd_analysis.R thresholdm_no thresholdm_no
+  rd_analysis_2013_sub_sex_men:
+    run: r:v3 analysis/zostavax/5_zostavax_rd_analysis.R 2013 men sub_sex_men
     needs:
-    - rd_populations_thresholdm_no
+    - rd_populations_2013_men
     - rd_msebw_zostavax
     outputs:
       moderately_sensitive:
-        results: output/zostavax/results/rd_results_thresholdm_no.csv
+        results: output/zostavax/results/rd_results_2013_sub_sex_men.csv
+
+  rd_analysis_2013_sub_sex_women:
+    run: r:v3 analysis/zostavax/5_zostavax_rd_analysis.R 2013 women sub_sex_women
+    needs:
+    - rd_populations_2013_women
+    - rd_msebw_zostavax
+    outputs:
+      moderately_sensitive:
+        results: output/zostavax/results/rd_results_2013_sub_sex_women.csv
+
+  rd_analysis_2013_thresholdm_no:
+    run: r:v3 analysis/zostavax/5_zostavax_rd_analysis.R 2013 thresholdm_no thresholdm_no
+    needs:
+    - rd_populations_2013_thresholdm_no
+    - rd_msebw_zostavax
+    outputs:
+      moderately_sensitive:
+        results: output/zostavax/results/rd_results_2013_thresholdm_no.csv
+
+  rd_analysis_2013_pre_outcome:
+    run: r:v3 analysis/zostavax/5_zostavax_rd_analysis.R 2013 general pre_outcome
+    needs:
+    - rd_populations_2013_general
+    - rd_msebw_zostavax
+    outputs:
+      moderately_sensitive:
+        results: output/zostavax/results/rd_results_2013_pre_outcome.csv
 
   ## Make output 
 
   rd_output_zostavax:
-    run: r:v2 analysis/zostavax/6_zostavax_rd_output.R
+    run: r:v3 analysis/zostavax/6_zostavax_rd_output.R
     needs:
-    - rd_analysis_alt_kernel
-    - rd_analysis_alt_msebw
-    - rd_analysis_alt_outcome
-    - rd_analysis_alt_polynomial
-    - rd_analysis_annual_fup
-    - rd_analysis_fixed_bw_aged77_82
-    - rd_analysis_fixed_bw_aged78_81
-    - rd_analysis_primary
-    - rd_analysis_reduced_excl
-    - rd_analysis_sub_cogimp_no
-    - rd_analysis_sub_cogimp_yes
-    - rd_analysis_sub_sex_men
-    - rd_analysis_sub_sex_women
-    - rd_analysis_thresholdm_no
+    - rd_analysis_2013_alt_kernel
+    - rd_analysis_2013_alt_msebw
+    - rd_analysis_2013_alt_outcome
+    - rd_analysis_2013_alt_polynomial
+    - rd_analysis_2013_annual_fup
+    - rd_analysis_2013_fixed_bw_aged77_82
+    - rd_analysis_2013_fixed_bw_aged78_81
+    - rd_analysis_2013_primary
+    - rd_analysis_2010_reduced_excl
+    - rd_analysis_2013_reduced_excl
+    - rd_analysis_2016_reduced_excl
+    - rd_analysis_2013_sub_cogimp_no
+    - rd_analysis_2013_sub_cogimp_yes
+    - rd_analysis_2013_sub_sex_men
+    - rd_analysis_2013_sub_sex_women
+    - rd_analysis_2013_thresholdm_no
+    - rd_analysis_2013_pre_outcome
     outputs:
       moderately_sensitive:
         output: output/zostavax/output/rd_results.csv
