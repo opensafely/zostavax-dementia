@@ -5,24 +5,42 @@ library(fs)
 library(here)
 library(lubridate)
 
-processing <- function(threshold_date, index_date, vaccine_name, analysis) {
-  
+processing <- function(
+  threshold_date,
+  index_date,
+  vaccine_name,
+  threshold_year
+) {
   control_conditions <- c(
-    "asthma", "afib", "chd", "ckd",
-    "copd", "depression", "t2dm",
-    "epilepsy", "hf", "hypothyroid",
-    "smi", "obese", "osteoporosis",
-    "pad", "ra"
+    "asthma",
+    "afib",
+    "chd",
+    "ckd",
+    "copd",
+    "depression",
+    "t2dm",
+    "epilepsy",
+    "hf",
+    "hypothyroid",
+    "smi",
+    "obese",
+    "osteoporosis",
+    "pad",
+    "ra"
   )
   control_date_cols <- setNames(
     paste0(control_conditions, "_gp_first_date_ever"),
     control_conditions
   )
-  
+
   df <- read_feather(
-    here::here("output", vaccine_name, paste0("dataset_",vaccine_name,"_",analysis,".arrow"))
+    here::here(
+      "output",
+      vaccine_name,
+      paste0("dataset_", vaccine_name, "_", threshold_year, ".arrow")
     )
-  
+  )
+
   processed_df <- df %>%
     mutate(
       across(contains("date"), as.Date),
@@ -41,7 +59,7 @@ processing <- function(threshold_date, index_date, vaccine_name, analysis) {
       ) |
         zostavax_eligibility_20130901,
 
-      zostavax_eligibility_main = zostavax_eligibility_20130901,
+      zostavax_eligibility_2013 = zostavax_eligibility_20130901,
       zostavax_eligibility_2010 = between(
         date_of_birth,
         as.Date("1933-09-02") + years(-3),
@@ -116,7 +134,10 @@ processing <- function(threshold_date, index_date, vaccine_name, analysis) {
 
       # Missing data
       exclude_not_mf_sex = coalesce(!sex %in% c("male", "female"), FALSE),
-      exclude_missing_imd = coalesce(imd_quintile == "unknown" | is.na(imd_quintile), FALSE),
+      exclude_missing_imd = coalesce(
+        imd_quintile == "unknown" | is.na(imd_quintile),
+        FALSE
+      ),
       exclude_missing_region = coalesce(is.na(region), FALSE),
 
       # Previous immunosuppression / vaccination
@@ -124,21 +145,21 @@ processing <- function(threshold_date, index_date, vaccine_name, analysis) {
       exclude_past_vax = coalesce(
         zostavax_date_1 < threshold_date |
           shingrix_date_1 < threshold_date |
-            shvacgp_first_date_ever < threshold_date,
+          shvacgp_first_date_ever < threshold_date,
         FALSE
       ),
 
       # Outcomes before threshold
       dementia_exclude_before_threshold = coalesce(
         dementia_exclude_first_date_ever <= threshold_date |
-        dementia_hosp_first_date_ever <= threshold_date,
+          dementia_hosp_first_date_ever <= threshold_date,
         FALSE
       ),
       dementia_exclude_bw_threshold_index = coalesce(
-        (dementia_exclude_first_date_ever > threshold_date & 
+        (dementia_exclude_first_date_ever > threshold_date &
           dementia_exclude_first_date_ever <= index_date) |
-        (dementia_hosp_first_date_ever > threshold_date &
-          dementia_hosp_first_date_ever <= index_date),
+          (dementia_hosp_first_date_ever > threshold_date &
+            dementia_hosp_first_date_ever <= index_date),
         FALSE
       ),
       shingles_before_threshold = coalesce(
@@ -151,8 +172,14 @@ processing <- function(threshold_date, index_date, vaccine_name, analysis) {
       ),
 
       # Died / deregistered between threshold and index date
-      exclude_died = coalesce(!is.na(date_of_death) & (date_of_death <= index_date), FALSE),
-      exclude_deregister = coalesce(!is.na(reg_end_date) & (reg_end_date <= index_date), FALSE),
+      exclude_died = coalesce(
+        !is.na(date_of_death) & (date_of_death <= index_date),
+        FALSE
+      ),
+      exclude_deregister = coalesce(
+        !is.na(reg_end_date) & (reg_end_date <= index_date),
+        FALSE
+      ),
 
       # Flag for exclusions common to all analyses
       common_exclusions_w_dementia = coalesce(
@@ -176,7 +203,7 @@ processing <- function(threshold_date, index_date, vaccine_name, analysis) {
           exclude_not_mf_sex |
           exclude_past_vax |
           exclude_deregister |
-          exclude_died, 
+          exclude_died,
         FALSE
       ),
       no_common_exclusions = coalesce(
@@ -193,7 +220,7 @@ processing <- function(threshold_date, index_date, vaccine_name, analysis) {
         FALSE
       ),
       no_exclusions_control = coalesce(
-          !exclude_not_mf_sex &
+        !exclude_not_mf_sex &
           !exclude_missing_imd &
           !exclude_missing_region &
           !exclude_died &
@@ -257,7 +284,6 @@ processing <- function(threshold_date, index_date, vaccine_name, analysis) {
         statins_rx_last_date_before,
         fluvax_last_date_before,
         pneumovax_last_date_before,
-        shingles_gp_last_date_before,
         alzheimers_gp_first_date_ever,
         vascular_gp_first_date_ever,
         alzheimers_hosp_first_date_ever,
@@ -271,25 +297,20 @@ processing <- function(threshold_date, index_date, vaccine_name, analysis) {
         dementia_ons_date,
         alzheimers_ons_date,
         vascular_ons_date,
-        lrti_gp_last_date_before,
-        smoker_gp_last_date_before,
-        past_smoker_gp_last_date_before,
-        cognitive_impair_gp_last_date_before,
-        dementia_exclude_first_date_ever,
-        stroke_gp_last_date_before,
-        tia_gp_last_date_before
+        dementia_exclude_first_date_ever
       )
     )
 
   arrow::write_feather(
     processed_df,
     here::here(
-      "output", vaccine_name, "processed",
-      paste0("dataset_processed_", vaccine_name, "_", analysis, ".arrow")
-      ),
-    compression="zstd"
-    )
+      "output",
+      vaccine_name,
+      "processed",
+      paste0("dataset_processed_", vaccine_name, "_", threshold_year, ".arrow")
+    ),
+    compression = "zstd"
+  )
 
-    return(processed_df)
-  
+  return(processed_df)
 }

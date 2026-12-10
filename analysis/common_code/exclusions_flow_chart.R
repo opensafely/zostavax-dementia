@@ -4,8 +4,7 @@ library(arrow)
 library(fs)
 library(here)
 
-exclusion_flow_chart <- function(vaccine_name, analysis = "main") {
-
+exclusion_flow_chart <- function(vaccine_name, threshold_year = "2013") {
   # Define exclusion criteria
   exclusions <- c(
     exclude_not_mf_sex = "Non male/female sex",
@@ -16,7 +15,7 @@ exclusion_flow_chart <- function(vaccine_name, analysis = "main") {
   )
 
   # Additional exclusions for main population
-  if (analysis == "main") {
+  if (threshold_year == "2013") {
     exclusions <- c(
       exclusions,
       shingles_before_threshold = "Shingles 28 days before threshold",
@@ -30,8 +29,10 @@ exclusion_flow_chart <- function(vaccine_name, analysis = "main") {
   # Read data
   df <- read_feather(
     here::here(
-      "output", vaccine_name, "processed",
-      paste0("dataset_processed_", vaccine_name, "_", analysis, ".arrow")
+      "output",
+      vaccine_name,
+      "processed",
+      paste0("dataset_processed_", vaccine_name, "_", threshold_year, ".arrow")
     )
   ) %>%
     mutate(
@@ -50,7 +51,6 @@ exclusion_flow_chart <- function(vaccine_name, analysis = "main") {
 
   # Apply exclusions sequentially
   for (variable in names(exclusions)) {
-
     n_before <- nrow(df)
 
     df <- df %>%
@@ -77,9 +77,10 @@ exclusion_flow_chart <- function(vaccine_name, analysis = "main") {
   write_csv(
     flow_chart,
     here::here(
-      "output", vaccine_name, "processed",
-      paste0("flow_chart_", vaccine_name, "_", analysis, ".csv")
+      "output",
+      vaccine_name,
+      "processed",
+      paste0("flow_chart_", vaccine_name, "_", threshold_year, ".csv")
     )
   )
-
 }

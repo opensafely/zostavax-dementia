@@ -11,11 +11,11 @@ fs::dir_create(
   recurse = TRUE
 )
 
-df_processed_main <- processing(
+df_processed_2013 <- processing(
   as.Date("2013-09-01"),
   as.Date("2014-02-01"),
   "zostavax",
-  "main"
+  "2013"
 )
 
 df_processed_2010 <- processing(
