@@ -7,17 +7,32 @@ library(lubridate)
 
 source(here::here("analysis", "common_code", "utility.R"))
 
-processing <- function(threshold_date, index_date, vaccine_name, analysis) {
+processing <- function(threshold_date, index_date, vaccine_name, threshold_year) {
   
   chronic_conditions <- c(
-    "dementia", "alzheimers", "vascular", 
-    "asthma", "afib", "chd", "ckd", "copd", "depression", 
-    "t2dm", "epilepsy", "hf", "hypothyroid", 
-    "smi", "osteoporosis", "pad", "ra", "obese"
+    "dementia", 
+    "alzheimers", 
+    "vascular", 
+    "asthma", 
+    "afib", 
+    "chd", 
+    "ckd", 
+    "copd", 
+    "depression", 
+    "t2dm", 
+    "epilepsy", 
+    "hf", 
+    "hypothyroid", 
+    "smi", 
+    "osteoporosis", 
+    "pad", 
+    "ra", 
+    "obese"
   )
 
   recurrent_conditions <- c(
-    "stroke", "tia"
+    "stroke", 
+    "tia"
   )
 
   df <- read_feather(
@@ -40,6 +55,7 @@ processing <- function(threshold_date, index_date, vaccine_name, analysis) {
         as.Date("1934-09-01")
       ) |
         between(date_of_birth, as.Date("1942-09-02"), as.Date("1943-09-01")),
+      
       zostavax_eligibility_20140901 = between(
         date_of_birth,
         as.Date("1934-09-02"),
@@ -134,16 +150,28 @@ processing <- function(threshold_date, index_date, vaccine_name, analysis) {
         neuralgia_hosp_first_date_after,
         na.rm = TRUE
       ),
+      neuralgia_last_date_before = pmax(
+        neuralgia_gp_last_date_before,
+        neuralgia_hosp_last_date_before,
+        na.rm = TRUE
+      ),
       neuralgia_before_threshold = coalesce(
-        (neuralgia_gp_last_date_before <= threshold_date)
-        | (neuralgia_hosp_last_date_before <= threshold_date),
+        neuralgia_last_date_before <= threshold_date,
         FALSE
       ),
-      cognitive_impair_before_threshold = coalesce(
-        (cognitive_impair_gp_last_date_before <= threshold_date)
-        | (cognitive_impair_hosp_last_date_before <= threshold_date),
-        FALSE
+    
+      lrti_last_date_before = lrti_gp_last_date_before,
+      lrti_before_threshold = coalesce(lrti_last_date_before <= threshold_date, FALSE),
+      
+      smoker_last_date_before = pmax(smoker_gp_last_date_before, past_smoker_gp_last_date_before, na.rm = TRUE),
+      smoker_before_threshold = coalesce(smoker_last_date_before <= threshold_date, FALSE), 
+      
+      cognitive_impair_last_date_before = pmax(
+        cognitive_impair_gp_last_date_before,
+        cognitive_impair_hosp_last_date_before,
+        na.rm = TRUE
       ),
+      cognitive_impair_before_threshold = coalesce(cognitive_impair_last_date_before <= threshold_date, FALSE),
 
       # Vaccinations/prescriptions 5 years before threshold
       fluvax_before_threshold = coalesce(
