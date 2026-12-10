@@ -8,10 +8,21 @@ library("checkmate")
 # Specify command-line arguments ----
 args <- commandArgs(trailingOnly = TRUE)
 if (length(args) == 0) {
-  population <- "general"
+  threshold_year <- "2010"
+  population <- "reduced_excl"
 } else {
-  population <- args[[1]]
+  threshold_year <- args[[1]]
+  population <- args[[2]]
 }
+
+assert_choice(
+  threshold_year,
+  c(
+    "2013",
+    "2010",
+    "2016"
+  )
+)
 
 assert_choice(
   population,
@@ -30,11 +41,22 @@ assert_choice(
 
 # Specify parameters ----
 vaccine_name <- "zostavax"
-analysis <- "main"
-lcd <- as.Date("2025-09-02")
-if (analysis == "main") {
-  index_date <- as.Date("2013-09-01")
+
+
+if (threshold_year == "2013") {
   dob_threshold_date <- as.Date("1933-09-01")
+  threshold_date <- as.Date("2013-09-01")
+  lcd <- as.Date("2025-09-02")
+}
+if (threshold_year == "2010") {
+  dob_threshold_date <- as.Date("1933-09-01") + years(-3)
+  threshold_date <- as.Date("2013-09-01") + years(-3)
+  lcd <- as.Date("2025-09-02") + years(-3)
+}
+if (threshold_year == "2016") {
+  dob_threshold_date <- as.Date("1933-09-01") + years(3)
+  threshold_date <- as.Date("2013-09-01") + years(3)
+  lcd <- as.Date("2025-09-02") + years(3)
 }
 
 # Create output directory ----
@@ -49,7 +71,7 @@ df_processed <- read_feather(here(
   "output",
   vaccine_name,
   "processed",
-  glue("dataset_processed_{vaccine_name}_{analysis}.arrow")
+  glue("dataset_processed_{vaccine_name}_{threshold_year}.arrow")
 ))
 
 # Create population: general ----
@@ -185,7 +207,19 @@ df_analysis <- df_population |>
     pad_before_threshold,
     ra_before_threshold,
     smi_before_threshold,
-    obese_before_threshold
+    obese_before_threshold,
+    stroke_before_threshold,
+    tia_before_threshold,
+
+    # Additional pre-baseline balance characteristics
+    shingles_gp_last_date_before,
+    lrti_gp_last_date_before,
+    smoker_gp_last_date_before,
+    past_smoker_gp_last_date_before,
+    cognitive_impair_gp_last_date_before,
+    stroke_gp_last_date_before,
+    tia_gp_last_date_before,
+    neuralgia_gp_last_date_before
   )
 
 # Save ----
@@ -199,7 +233,7 @@ arrow::write_feather(
       "dataset_analysis_",
       vaccine_name,
       "_",
-      analysis,
+      threshold_year,
       "_",
       population,
       ".arrow"
