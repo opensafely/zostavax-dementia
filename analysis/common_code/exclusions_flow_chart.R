@@ -5,6 +5,11 @@ library(fs)
 library(here)
 
 exclusion_flow_chart <- function(vaccine_name, threshold_year = "2013") {
+
+  
+  output_dir <- here("output", vaccine_name, "flow_chart")
+  fs::dir_create(output_dir)
+
   # Define exclusion criteria
   exclusions <- c(
     exclude_not_mf_sex = "Non male/female sex",
@@ -18,7 +23,7 @@ exclusion_flow_chart <- function(vaccine_name, threshold_year = "2013") {
   if (threshold_year == "2013") {
     exclusions <- c(
       exclusions,
-      shingles_before_threshold = "Shingles 28 days before threshold",
+      exclude_shingles = "Shingles 28 days before threshold",
       exclude_past_vax = "Previous shingles vax",
       exclude_immunosuppressed = "Immunosuppressed",
       dementia_exclude_before_threshold = "History of dementia before threshold date",
@@ -79,7 +84,7 @@ exclusion_flow_chart <- function(vaccine_name, threshold_year = "2013") {
     here::here(
       "output",
       vaccine_name,
-      "processed",
+      "flow_chart",
       paste0("flow_chart_", vaccine_name, "_", threshold_year, ".csv")
     )
   )
