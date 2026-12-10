@@ -53,7 +53,7 @@ actions:
     - process_zostavax
     outputs:
       moderately_sensitive:
-        flow_chart: output/zostavax/processed/flow_chart_zostavax_*.csv
+        flow_chart: output/zostavax/flow_chart/flow_chart_zostavax_*.csv
 
   ## Descriptives 
 
