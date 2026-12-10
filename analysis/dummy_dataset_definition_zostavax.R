@@ -5,7 +5,7 @@ library("simDAG")
 library("arrow")
 library("here")
 
-data_ehrql <- read_feather(here("output/zostavax/dataset_zostavax_main.arrow"))
+data_ehrql <- read_feather(here("output/zostavax/dataset_zostavax_2013.arrow"))
 
 # select cohort size
 N <- 50000
@@ -13,12 +13,7 @@ N <- 50000
 # bandwidth_size
 bandwidth_days <- 365*3
 
-# thresholds
-threshold_date <- as.Date("2013-09-01")
-index_date <- as.Date("2014-02-01")
-dob_threshold_date <- threshold_date - years(80)
 
-latest_date <- as.Date("2026-06-01")
 
 
 # custom node functions ----
@@ -46,21 +41,33 @@ runif_censored_date <- function(n, min_date, max_date, observed_rate){
   return(censored_date)
 }
 
-# initiate DAG ----
-dag <- empty_dag() +
+threshold_dates <- c("2013-09-01", "2010-09-01", "2016-09-01")
 
-  # demographics
+# set seed
+set.seed(40)
 
-  node("date_of_birth", type=dob_node, min = -bandwidth_days, max = bandwidth_days, origin_date = dob_threshold_date) +
-  node("age", type="identity", formula = ~as.integer(floor(time_length(interval(date_of_birth, threshold_date), "year")))) + # ehrQL returns age as an integer in years
-  node("sex", type="rcategorical", prob=c(0.5,0.5), labels=c("female", "male"), output="rcategorical") +
-  node(
+for (d in threshold_dates) {
+  # thresholds
+  threshold_date <- as.Date(d)
+  dob_threshold_date <- threshold_date - years(80)
+  latest_date <- as.Date("2026-06-01")
+  threshold_year <- year(threshold_date)
+
+  # initiate DAG ----
+  dag <- empty_dag() +
+
+    # demographics
+
+    node("date_of_birth", type=dob_node, min = -bandwidth_days, max = bandwidth_days, origin_date = dob_threshold_date) +
+    node("age", type="identity", formula = ~as.integer(floor(time_length(interval(date_of_birth, threshold_date), "year")))) + # ehrQL returns age as an integer in years
+    node("sex", type="rcategorical", prob=c(0.5,0.5), labels=c("female", "male"), output="rcategorical") +
+    node(
     "imd_quintile", type="rcategorical", 
     prob = rep(1/11, 11), 
     labels = c("1 (most deprived)", 2:4, "5 (least deprived)", "unknown"), 
     output = "rcategorical"
   ) +
-  node(
+    node(
     "ethnicity6", type="rcategorical", 
     prob = c(0.8, 0.025, 0.025, 0.025, 0.025, 0.05, 0.05), 
     labels = c(
@@ -74,11 +81,11 @@ dag <- empty_dag() +
     ), 
     output="rcategorical"
   ) +
-  node("date_of_death", type=dod_node, rate_per_day = 0.0001, max_date = latest_date, origin_date = threshold_date) +
-  node("date_of_death_gp", type=dod_node, rate_per_day = 0.0001, max_date = latest_date, origin_date = threshold_date) +
-  node("reg_start_date", type="identity", formula = ~ as.Date(-runif(n = N, max=365*15), origin = threshold_date)) +
-  node("reg_end_date", type="identity", formula = ~ runif_censored_date(n = N, observed_rate = 0.5, min_date = threshold_date, max_date = latest_date)) +
-  node(
+    node("date_of_death", type=dod_node, rate_per_day = 0.0001, max_date = latest_date, origin_date = threshold_date) +
+    node("date_of_death_gp", type=dod_node, rate_per_day = 0.0001, max_date = latest_date, origin_date = threshold_date) +
+    node("reg_start_date", type="identity", formula = ~ as.Date(-runif(n = N, max=365*15), origin = threshold_date)) +
+    node("reg_end_date", type="identity", formula = ~ runif_censored_date(n = N, observed_rate = 0.5, min_date = threshold_date, max_date = latest_date)) +
+    node(
     "region", type="rcategorical", 
     prob = c(0.2, 0.2, 0.3, 0.05, 0.05, 0.05, 0.05, 0.05, 0.05),
     labels = c(
@@ -95,13 +102,13 @@ dag <- empty_dag() +
     output="rcategorical"
   ) +
 
-  # outcomes
+    # outcomes
 
-  node("dementia_exclude_gp_first_date_ever", type="identity", formula = ~ runif_censored_date(n = N, observed_rate = 0.01, min_date = date_of_birth + years(60), max_date = latest_date)) +
-  node("dementia_gp_first_date_ever", type="identity", formula = ~ if_else(rbernoulli(n = N, 0.1), as.Date(NA), dementia_exclude_gp_first_date_ever)) +
-  node("dementia_charlson_gp_first_date_ever", type="identity", formula = ~ if_else(rbernoulli(n = N, 0.1), as.Date(NA), dementia_gp_first_date_ever)) +
-  node("alzheimers_gp_first_date_ever", type="identity", formula = ~ if_else(rbernoulli(n = N, 0.3), as.Date(NA), dementia_gp_first_date_ever)) +
-  node("vascular_gp_first_date_ever", type="identity", formula = ~ if_else(rbernoulli(n = N, 0.3), as.Date(NA), dementia_gp_first_date_ever)) +
+    node("dementia_exclude_gp_first_date_ever", type="identity", formula = ~ runif_censored_date(n = N, observed_rate = 0.01, min_date = date_of_birth + years(60), max_date = latest_date)) +
+    node("dementia_gp_first_date_ever", type="identity", formula = ~ if_else(rbernoulli(n = N, 0.1), as.Date(NA), dementia_exclude_gp_first_date_ever)) +
+    node("dementia_charlson_gp_first_date_ever", type="identity", formula = ~ if_else(rbernoulli(n = N, 0.1), as.Date(NA), dementia_gp_first_date_ever)) +
+    node("alzheimers_gp_first_date_ever", type="identity", formula = ~ if_else(rbernoulli(n = N, 0.3), as.Date(NA), dementia_gp_first_date_ever)) +
+    node("vascular_gp_first_date_ever", type="identity", formula = ~ if_else(rbernoulli(n = N, 0.3), as.Date(NA), dementia_gp_first_date_ever)) +
 
   node("shingles_gp_last_date_before", type="identity", formula = ~ runif_censored_date(n = N, observed_rate = 0.01, min_date = date_of_birth + years(60), max_date = threshold_date)) +
   node("neuralgia_gp_last_date_before", type="identity", formula = ~ runif_censored_date(n = N, observed_rate = 0.1, min_date = date_of_birth + years(60), max_date = threshold_date)) +
@@ -124,9 +131,9 @@ dag <- empty_dag() +
 
   node("immunosupp_gp_any_before", type="rbernoulli", p=0.05) +
 
-  # vaccines
+    # vaccines
 
-  node("zostavax_eligible", type="identity", 
+    node("zostavax_eligible", type="identity", 
     formula = ~ if_else(
       between(date_of_birth, as.Date("1933-09-02"), as.Date("1934-09-01")), TRUE, FALSE
     )
@@ -209,25 +216,30 @@ dag <- empty_dag() +
   node("pneumovax_last_date_before", type="identity", formula = ~ runif_censored_date(n = N, observed_rate = 0.1, min_date = date_of_birth + years(60), max_date = threshold_date)) 
 
 
-## simulate from DAG ----
+  ## simulate from DAG ----
 
-# set seed
-set.seed(42)
+  # simulate data
+  sim_dat <-
+    sim_from_dag(dag, n_sim = N) |>
+    mutate(
+      patient_id = seq_len(N),
+      .before = 1L,
+    ) |>
+    select(
+      -zostavax_eligible
+    )
 
-# simulate data
-sim_dat <- 
-  sim_from_dag(dag, n_sim=N) |>
-  mutate(
-    patient_id = seq_len(N),
-    .before = 1L,
-  ) |>
-  select(
-    -zostavax_eligible
+  # define and create output directory
+  output_dir <- here("analysis", "dummy_data")
+  fs::dir_create(output_dir)
+
+  # save to disk
+  write_feather(
+    sim_dat,
+    sink = here(
+      output_dir,
+      glue::glue("dummy_dataset_zostavax_{threshold_year}.arrow")
+    )
   )
+}
 
-# define and create output directory
-output_dir <- here("analysis", "dummy_data")
-fs::dir_create(output_dir)
-
-# save to disk
-write_feather(sim_dat, sink = here(output_dir, "dummy_dataset_zostavax.arrow"))
