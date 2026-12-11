@@ -236,7 +236,7 @@ actions_list <- splice(
     needs = list(glue("process_{vaccine_name}")),
     moderately_sensitive = list(
       flow_chart = glue(
-        "output/{vaccine_name}/processed/flow_chart_{vaccine_name}_*.csv"
+        "output/{vaccine_name}/flow_chart/flow_chart_{vaccine_name}_*.csv"
       )
     )
   ),
