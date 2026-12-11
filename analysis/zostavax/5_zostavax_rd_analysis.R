@@ -38,8 +38,6 @@ if (threshold_year_arg == "2016") {
 }
 
 
-
-
 # Create output directory ----
 output_dir <- here("output", vaccine_name, "results")
 fs::dir_create(output_dir)
@@ -59,7 +57,7 @@ assert_choice(
     "2016"
   )
 )
-    
+
 assert_choice(
   population_arg,
   c(
@@ -92,7 +90,8 @@ assert_choice(
     "sub_cogimp_yes",
     "sub_cogimp_no",
     "thresholdm_no",
-    "pre_outcome"
+    "pre_outcome",
+    "pre_outcome_reduced_excl"
   )
 )
 
@@ -152,9 +151,9 @@ for (i in seq_len(nrow(analyses))) {
           outcome == "ra_first_date_ever" ~ ra_before_threshold == 0,
           outcome == "smi_first_date_ever" ~ smi_before_threshold == 0,
           outcome == "obese_first_date_ever" ~ obese_before_threshold == 0,
-    #      outcome == "stroke_gp_first_date_after" ~
-    #       stroke_before_threshold == 0,
-    #    outcome == "tia_gp_first_date_after" ~ tia_before_threshold == 0,
+          #      outcome == "stroke_gp_first_date_after" ~
+          #       stroke_before_threshold == 0,
+          #    outcome == "tia_gp_first_date_after" ~ tia_before_threshold == 0,
           TRUE ~ TRUE
         )
       )
@@ -181,7 +180,7 @@ for (i in seq_len(nrow(analyses))) {
   index <- as.Date(
     paste0("01-02-", analyses$threshold_year[i] + 1),
     format = "%d-%m-%Y"
-  ) 
+  )
 
   ## Define end date ----
   if (!is.na(analyses$end_date_years[i])) {
