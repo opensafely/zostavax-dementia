@@ -359,7 +359,14 @@ actions:
       moderately_sensitive:
         results: output/zostavax/results/rd_results_2013_pre_outcome.csv
 
-
+  rd_analysis_2013_pre_outcome_reduced_excl:
+    run: r:v3 analysis/zostavax/5_zostavax_rd_analysis.R 2013 reduced_excl pre_outcome_reduced_excl
+    needs:
+    - rd_populations_2013_reduced_excl
+    - rd_msebw_zostavax
+    outputs:
+      moderately_sensitive:
+        results: output/zostavax/results/rd_results_2013_pre_outcome_reduced_excl.csv
 
   ## Make output 
 
@@ -384,6 +391,7 @@ actions:
     - rd_analysis_2013_sub_sex_women
     - rd_analysis_2013_thresholdm_no
     - rd_analysis_2013_pre_outcome
+    - rd_analysis_2013_pre_outcome_reduced_excl
     outputs:
       moderately_sensitive:
         output: output/zostavax/output/rd_results.csv

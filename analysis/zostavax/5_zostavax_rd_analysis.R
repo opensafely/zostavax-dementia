@@ -38,8 +38,6 @@ if (threshold_year_arg == "2016") {
 }
 
 
-
-
 # Create output directory ----
 output_dir <- here("output", vaccine_name, "results")
 fs::dir_create(output_dir)
@@ -59,7 +57,7 @@ assert_choice(
     "2016"
   )
 )
-    
+
 assert_choice(
   population_arg,
   c(
@@ -94,7 +92,8 @@ assert_choice(
     "sub_cogimp_yes",
     "sub_cogimp_no",
     "thresholdm_no",
-    "pre_outcome"
+    "pre_outcome",
+    "pre_outcome_reduced_excl"
   )
 )
 
