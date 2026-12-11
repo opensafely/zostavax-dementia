@@ -65,6 +65,7 @@ assert_choice(
   c(
     "general",
     "reduced_excl",
+    "index_sens",
     "aged78_81",
     "aged77_82",
     "women",
@@ -85,6 +86,7 @@ assert_choice(
     "alt_polynomial",
     "annual_fup",
     "reduced_excl",
+    "index_sens",
     "fixed_bw_aged78_81",
     "fixed_bw_aged77_82",
     "sub_sex_women",
@@ -152,9 +154,6 @@ for (i in seq_len(nrow(analyses))) {
           outcome == "ra_first_date_ever" ~ ra_before_threshold == 0,
           outcome == "smi_first_date_ever" ~ smi_before_threshold == 0,
           outcome == "obese_first_date_ever" ~ obese_before_threshold == 0,
-    #      outcome == "stroke_gp_first_date_after" ~
-    #       stroke_before_threshold == 0,
-    #    outcome == "tia_gp_first_date_after" ~ tia_before_threshold == 0,
           TRUE ~ TRUE
         )
       )
@@ -178,10 +177,17 @@ for (i in seq_len(nrow(analyses))) {
     format = "%d-%m-%Y"
   )
 
-  index <- as.Date(
-    paste0("01-02-", analyses$threshold_year[i] + 1),
-    format = "%d-%m-%Y"
-  ) 
+  index <- if (analyses$analysis_group[i] == "index_sens") {
+    as.Date(
+      paste0("01-09-", analyses$threshold_year[i] + 1),
+      format = "%d-%m-%Y"
+    )
+  } else {
+    as.Date(
+      paste0("01-02-", analyses$threshold_year[i] + 1),
+      format = "%d-%m-%Y"
+    )
+  }
 
   ## Define end date ----
   if (!is.na(analyses$end_date_years[i])) {

@@ -3,6 +3,10 @@ alt_kernel,general,1,2013,,uniform,1,date_of_death
 alt_kernel,general,1,2013,,uniform,1,dementia_first_date_ever
 alt_kernel,general,1,2013,,uniform,1,neuralgia_first_date_after
 alt_kernel,general,1,2013,,uniform,1,shingles_first_date_after
+index_sens,index_sens,1,2013,,uniform,1,date_of_death
+index_sens,index_sens,1,2013,,uniform,1,dementia_first_date_ever
+index_sens,index_sens,1,2013,,uniform,1,neuralgia_first_date_after
+index_sens,index_sens,1,2013,,uniform,1,shingles_first_date_after
 alt_msebw,general,0.5,2013,,triangular,1,date_of_death
 alt_msebw,general,2,2013,,triangular,1,date_of_death
 alt_msebw,general,0.5,2013,,triangular,1,dementia_first_date_ever
