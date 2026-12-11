@@ -159,39 +159,44 @@ df_analysis <- df_population |>
     pat_end_date,
     month_diff_threshold,
     zostavax_date_1,
+
     # Outcomes: primary
     dementia_first_date_ever,
     shingles_first_date_after,
     neuralgia_first_date_after,
     date_of_death,
+
     # Outcomes: alternative definitions
-    dementia_charlson_gp_first_date_ever,
+    dementia_charlson_first_date_ever,
+
     # Outcomes: dementia subtypes
     alzheimers_first_date_ever,
     vascular_first_date_ever,
+
     # Outcomes: GP-only
     dementia_gp_first_date_ever,
     shingles_gp_first_date_after,
     neuralgia_gp_first_date_after,
     date_of_death_gp,
     # Outcomes: control
-    asthma_gp_first_date_ever,
-    afib_gp_first_date_ever,
-    chd_gp_first_date_ever,
-    ckd_gp_first_date_ever,
-    copd_gp_first_date_ever,
-    depression_gp_first_date_ever,
-    t2dm_gp_first_date_ever,
-    epilepsy_gp_first_date_ever,
-    hf_gp_first_date_ever,
-    hypothyroid_gp_first_date_ever,
-    osteoporosis_gp_first_date_ever,
-    pad_gp_first_date_ever,
-    ra_gp_first_date_ever,
-    smi_gp_first_date_ever,
-    obese_gp_first_date_ever,
-    stroke_gp_first_date_after,
-    tia_gp_first_date_after,
+    asthma_first_date_ever,
+    afib_first_date_ever,
+    chd_first_date_ever,
+    ckd_first_date_ever,
+    copd_first_date_ever,
+    depression_first_date_ever,
+    t2dm_first_date_ever,
+    epilepsy_first_date_ever,
+    hf_first_date_ever,
+    hypothyroid_first_date_ever,
+    osteoporosis_first_date_ever,
+    pad_first_date_ever,
+    ra_first_date_ever,
+    smi_first_date_ever,
+    obese_first_date_ever,
+    stroke_first_date_after,
+    tia_first_date_after,
+
     # Additional exclusions for control outcomes
     asthma_before_threshold,
     afib_before_threshold,
@@ -212,14 +217,13 @@ df_analysis <- df_population |>
     tia_before_threshold,
 
     # Additional pre-baseline balance characteristics
-    shingles_gp_last_date_before,
-    lrti_gp_last_date_before,
-    smoker_gp_last_date_before,
-    past_smoker_gp_last_date_before,
-    cognitive_impair_gp_last_date_before,
-    stroke_gp_last_date_before,
-    tia_gp_last_date_before,
-    neuralgia_gp_last_date_before
+    shingles_last_date_before,
+    smoker_last_date_before,
+    lrti_last_date_before,
+    cognitive_impair_last_date_before,
+    stroke_last_date_before,
+    tia_last_date_before,
+    neuralgia_last_date_before
   )
 
 # Save ----
