@@ -153,4 +153,4 @@ pre_outcome,general,1,2013,0,triangular,1,cognitive_impair_last_date_before
 pre_outcome,general,1,2013,0,triangular,1,stroke_last_date_before
 pre_outcome,general,1,2013,0,triangular,1,tia_last_date_before
 pre_outcome,general,1,2013,0,triangular,1,neuralgia_last_date_before
-pre_outcome,reduced_excl,1,2013,0,triangular,1,dementia_first_date_ever
+pre_outcome_reduced_excl,reduced_excl,1,2013,0,triangular,1,dementia_first_date_ever
