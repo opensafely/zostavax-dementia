@@ -14,6 +14,7 @@ threshold_date_plus3 <- "2016-09-01"
 index_date <- "2014-02-01"
 index_date_minus3 <- "2011-02-01"
 index_date_plus3 <- "2017-02-01"
+index_date_sens <- "2014-09-01"
 min_dob <- "1920-09-01"
 max_dob <- "1948-09-01"
 
