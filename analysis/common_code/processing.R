@@ -232,7 +232,8 @@ processing <- function(threshold_date, index_date, vaccine_name, threshold_year)
         FALSE
       ),
 
-      # later index period
+      # later index period - note that the standard index date is 
+      #  threshold + 5 months, adding on an additional 7 months to make one year
       dementia_exclude_bw_threshold_index_sens = coalesce(
         (dementia_exclude_first_date_ever > threshold_date &
           dementia_exclude_first_date_ever <= (index_date + months(7)) |
