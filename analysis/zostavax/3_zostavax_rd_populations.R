@@ -29,6 +29,7 @@ assert_choice(
   c(
     "general",
     "reduced_excl",
+    "index_sens",
     "aged78_81",
     "aged77_82",
     "women",
@@ -84,6 +85,12 @@ if (population == "general") {
 if (population == "reduced_excl") {
   df_population <- df_processed |>
     filter(common_exclusions_wo_dementia == FALSE)
+}
+
+# Create population: index date sensitivity ----
+if (population == "index_sens") {
+  df_population <- df_processed |>
+    filter(common_exclusions_w_dementia_index_sens == FALSE)
 }
 
 # Create population: aged 78 to 81 ----
