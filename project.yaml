@@ -97,6 +97,14 @@ actions:
       highly_sensitive:
         population: output/zostavax/populations/dataset_analysis_zostavax_2013_general.arrow
 
+  rd_populations_2013_index_sens:
+    run: r:v3 analysis/zostavax/3_zostavax_rd_populations.R 2013 index_sens
+    needs:
+    - process_zostavax
+    outputs:
+      highly_sensitive:
+        population: output/zostavax/populations/dataset_analysis_zostavax_2013_index_sens.arrow
+
   rd_populations_2013_aged77_82:
     run: r:v3 analysis/zostavax/3_zostavax_rd_populations.R 2013 aged77_82
     needs:
@@ -197,6 +205,15 @@ actions:
     outputs:
       moderately_sensitive:
         results: output/zostavax/results/rd_results_2013_alt_kernel.csv
+
+  rd_analysis_2013_index_sens:
+    run: r:v3 analysis/zostavax/5_zostavax_rd_analysis.R 2013 index_sens index_sens
+    needs:
+    - rd_populations_2013_index_sens
+    - rd_msebw_zostavax
+    outputs:
+      moderately_sensitive:
+        results: output/zostavax/results/rd_results_2013_index_sens.csv
 
   rd_analysis_2013_alt_msebw:
     run: r:v3 analysis/zostavax/5_zostavax_rd_analysis.R 2013 general alt_msebw
@@ -357,6 +374,7 @@ actions:
     run: r:v3 analysis/zostavax/6_zostavax_rd_output.R
     needs:
     - rd_analysis_2013_alt_kernel
+    - rd_analysis_2013_index_sens
     - rd_analysis_2013_alt_msebw
     - rd_analysis_2013_alt_outcome
     - rd_analysis_2013_alt_polynomial
