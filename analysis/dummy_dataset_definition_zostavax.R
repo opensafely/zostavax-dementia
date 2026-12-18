@@ -5,20 +5,14 @@ library("simDAG")
 library("arrow")
 library("here")
 
-data_ehrql <- read_feather(here("output/zostavax/dataset_zostavax_main.arrow"))
+data_ehrql <- read_feather(here("output/zostavax/dataset_zostavax_2013.arrow"))
 
 # select cohort size
-N <- 500000
+N <- 50000
 
 # bandwidth_size
 bandwidth_days <- 365*3
 
-# thresholds
-threshold_date <- as.Date("2013-09-01")
-index_date <- as.Date("2014-02-01")
-dob_threshold_date <- threshold_date - years(80)
-
-latest_date <- as.Date("2026-06-01")
 
 
 # custom node functions ----
@@ -46,21 +40,33 @@ runif_censored_date <- function(n, min_date, max_date, observed_rate){
   return(censored_date)
 }
 
-# initiate DAG ----
-dag <- empty_dag() +
+threshold_dates <- c("2013-09-01", "2010-09-01", "2016-09-01")
 
-  # demographics
+# set seed
+set.seed(40)
 
-  node("date_of_birth", type=dob_node, min = -bandwidth_days, max = bandwidth_days, origin_date = dob_threshold_date) +
-  node("age", type="identity", formula = ~as.integer(floor(time_length(interval(date_of_birth, threshold_date), "year")))) + # ehrQL returns age as an integer in years
-  node("sex", type="rcategorical", prob=c(0.5,0.5), labels=c("female", "male"), output="rcategorical") +
-  node(
+for (d in threshold_dates) {
+  # thresholds
+  threshold_date <- as.Date(d)
+  dob_threshold_date <- threshold_date - years(80)
+  latest_date <- as.Date("2026-06-01")
+  threshold_year <- year(threshold_date)
+
+  # initiate DAG ----
+  dag <- empty_dag() +
+
+    # demographics
+
+    node("date_of_birth", type=dob_node, min = -bandwidth_days, max = bandwidth_days, origin_date = dob_threshold_date) +
+    node("age", type="identity", formula = ~as.integer(floor(time_length(interval(date_of_birth, threshold_date), "year")))) + # ehrQL returns age as an integer in years
+    node("sex", type="rcategorical", prob=c(0.5,0.5), labels=c("female", "male"), output="rcategorical") +
+    node(
     "imd_quintile", type="rcategorical", 
     prob = rep(1/11, 11), 
     labels = c("1 (most deprived)", 2:4, "5 (least deprived)", "unknown"), 
     output = "rcategorical"
   ) +
-  node(
+    node(
     "ethnicity6", type="rcategorical", 
     prob = c(0.8, 0.025, 0.025, 0.025, 0.025, 0.05, 0.05), 
     labels = c(
@@ -74,11 +80,11 @@ dag <- empty_dag() +
     ), 
     output="rcategorical"
   ) +
-  node("date_of_death", type=dod_node, rate_per_day = 0.0001, max_date = latest_date, origin_date = threshold_date) +
-  node("date_of_death_gp", type=dod_node, rate_per_day = 0.0001, max_date = latest_date, origin_date = threshold_date) +
-  node("reg_start_date", type="identity", formula = ~ as.Date(-runif(n = N, max=365*15), origin = threshold_date)) +
-  node("reg_end_date", type="identity", formula = ~ runif_censored_date(n = N, observed_rate = 0.5, min_date = threshold_date, max_date = latest_date)) +
-  node(
+    node("date_of_death", type=dod_node, rate_per_day = 0.0001, max_date = latest_date, origin_date = threshold_date) +
+    node("date_of_death_gp", type=dod_node, rate_per_day = 0.0001, max_date = latest_date, origin_date = threshold_date) +
+    node("reg_start_date", type="identity", formula = ~ as.Date(-runif(n = N, max=365*15), origin = threshold_date)) +
+    node("reg_end_date", type="identity", formula = ~ runif_censored_date(n = N, observed_rate = 0.5, min_date = threshold_date, max_date = latest_date)) +
+    node(
     "region", type="rcategorical", 
     prob = c(0.2, 0.2, 0.3, 0.05, 0.05, 0.05, 0.05, 0.05, 0.05),
     labels = c(
@@ -95,7 +101,7 @@ dag <- empty_dag() +
     output="rcategorical"
   ) +
 
-  # outcomes
+    # outcomes
 
   node("dementia_exclude_gp_first_date_ever", type="identity", formula = ~ runif_censored_date(n = N, observed_rate = 0.01, min_date = date_of_birth + years(60), max_date = latest_date)) +
   node("dementia_gp_first_date_ever", type="identity", formula = ~ if_else(rbernoulli(n = N, 0.1), as.Date(NA), dementia_exclude_gp_first_date_ever)) +
@@ -112,7 +118,7 @@ dag <- empty_dag() +
   node("dementia_hosp_first_date_ever", type="identity", formula = ~ runif_censored_date(n = N, observed_rate = 0.1, min_date = date_of_birth + years(60), max_date = latest_date)) +
   node("alzheimers_hosp_first_date_ever", type="identity", formula = ~ if_else(rbernoulli(n = N, 0.3), as.Date(NA), dementia_hosp_first_date_ever)) +
   node("vascular_hosp_first_date_ever", type="identity", formula = ~ if_else(rbernoulli(n = N, 0.3), as.Date(NA), dementia_hosp_first_date_ever)) +
-
+ 
   node("shingles_hosp_last_date_before", type="identity", formula = ~ runif_censored_date(n = N, observed_rate = 0.1, min_date = date_of_birth + years(60), max_date = threshold_date)) +
   node("neuralgia_hosp_last_date_before", type="identity", formula = ~ runif_censored_date(n = N, observed_rate = 0.1, min_date = date_of_birth + years(60), max_date = threshold_date)) +
   node("shingles_hosp_first_date_after", type="identity", formula = ~ runif_censored_date(n = N, observed_rate = 0.1, min_date = threshold_date, max_date = latest_date)) +
@@ -121,6 +127,7 @@ dag <- empty_dag() +
   node("dementia_ons_date", type="identity", formula = ~ if_else(runif(n = N)<0.1, date_of_death, as.Date(NA))) +
   node("alzheimers_ons_date", type="identity", formula = ~ if_else(rbernoulli(n = N, 0.3), as.Date(NA), dementia_ons_date)) +
   node("vascular_ons_date", type="identity", formula = ~ if_else(rbernoulli(n = N, 0.3), as.Date(NA), dementia_ons_date)) +
+
   node("immunosupp_gp_any_before", type="rbernoulli", p=0.05) +
 
   # vaccines
@@ -130,15 +137,36 @@ dag <- empty_dag() +
       between(date_of_birth, as.Date("1933-09-02"), as.Date("1934-09-01")), TRUE, FALSE
     )
   ) +
+  
   node("zostavax_date_1", type="identity", formula = ~ runif_censored_date(n = N, observed_rate = if_else(zostavax_eligible, 0.5, 0.01), min_date = threshold_date, max_date = threshold_date + years(2))) +
   #node("zostavax_date_2", type="identity", formula = ~ runif_censored_date(n = N, observed_rate = if_else(!is.na(zostavax_date_1), 0.1, 0), min_date = zostavax_date_1, max_date = zostavax_date_1 + years(2)))
   node("shingrix_date_1", type="identity", formula = ~ runif_censored_date(n = N, observed_rate = if_else(age<80, 0.01, 0.5), min_date = threshold_date, max_date = threshold_date + years(2))) +
-  node("shingrix_date_2", type="identity", formula = ~ runif_censored_date(n = N, observed_rate = if_else(!is.na(shingrix_date_1), 0.1, 0), min_date = shingrix_date_1, max_date = shingrix_date_1 + years(2))) +
+  node("shingrix_date_2", type="identity", formula = ~ runif_censored_date(n = N, observed_rate = if_else(!is.na(shingrix_date_1), 0.1, 0), min_date = shingrix_date_1, max_date = shingrix_date_1 %m+% years(2))) +
   node("varicella_first_date_after", type="identity", formula = ~ runif_censored_date(n = N, observed_rate = 0.4, min_date = threshold_date, max_date = threshold_date + years(2))) +
   node("shvacgp_first_date_ever", type="identity", formula = ~ zostavax_date_1 + as.integer(rcauchy(n = N, 0.5, 0.2)) + sample(c(NA,0L), size=N, replace=TRUE, prob=c(0.2, 0.8))) +
   node("shvacgp_first_date_after", type="identity", formula = ~ if_else(shvacgp_first_date_ever >= threshold_date, shvacgp_first_date_ever, as.Date(NA))) +
-  # health status and health care
 
+  node("asthma_ons_date", type="identity", formula = ~ runif_censored_date(n = N, observed_rate = 0.1, min_date = date_of_birth + years(60), max_date = latest_date)) +
+  node("afib_ons_date", type="identity", formula = ~ runif_censored_date(n = N, observed_rate = 0.1, min_date = date_of_birth + years(60), max_date = latest_date)) +
+  node("chd_ons_date", type="identity", formula = ~ runif_censored_date(n = N, observed_rate = 0.1, min_date = date_of_birth + years(60), max_date = latest_date)) +
+  node("ckd_ons_date", type="identity", formula = ~ runif_censored_date(n = N, observed_rate = 0.1, min_date = date_of_birth + years(60), max_date = latest_date)) +
+  node("copd_ons_date", type="identity", formula = ~ runif_censored_date(n = N, observed_rate = 0.1, min_date = date_of_birth + years(60), max_date = latest_date)) +
+  node("depression_ons_date", type="identity", formula = ~ runif_censored_date(n = N, observed_rate = 0.1, min_date = date_of_birth + years(60), max_date = latest_date)) +
+  node("t2dm_ons_date", type="identity", formula = ~ runif_censored_date(n = N, observed_rate = 0.1, min_date = date_of_birth + years(60), max_date = latest_date)) +
+  node("epilepsy_ons_date", type="identity", formula = ~ runif_censored_date(n = N, observed_rate = 0.1, min_date = date_of_birth + years(60), max_date = latest_date)) +
+  node("hf_ons_date", type="identity", formula = ~ runif_censored_date(n = N, observed_rate = 0.1, min_date = date_of_birth + years(60), max_date = latest_date)) +
+  node("hypothyroid_ons_date", type="identity", formula = ~ runif_censored_date(n = N, observed_rate = 0.1, min_date = date_of_birth + years(60), max_date = latest_date)) +
+  node("osteoporosis_ons_date", type="identity", formula = ~ runif_censored_date(n = N, observed_rate = 0.1, min_date = date_of_birth + years(60), max_date = latest_date)) +
+  node("pad_ons_date", type="identity", formula = ~ runif_censored_date(n = N, observed_rate = 0.1, min_date = date_of_birth + years(60), max_date = latest_date)) +
+  node("ra_ons_date", type="identity", formula = ~ runif_censored_date(n = N, observed_rate = 0.1, min_date = date_of_birth + years(60), max_date = latest_date)) +
+  node("smi_ons_date", type="identity", formula = ~ runif_censored_date(n = N, observed_rate = 0.1, min_date = date_of_birth + years(60), max_date = latest_date)) +
+  node("obese_ons_date", type="identity", formula = ~ runif_censored_date(n = N, observed_rate = 0.1, min_date = date_of_birth + years(60), max_date = latest_date)) +
+  node("stroke_ons_date", type="identity", formula = ~ runif_censored_date(n = N, observed_rate = 0.1, min_date = threshold_date, max_date = latest_date)) +
+  node("tia_ons_date", type="identity", formula = ~ runif_censored_date(n = N, observed_rate = 0.1, min_date = threshold_date, max_date = latest_date)) +
+
+  node("cognitive_impair_gp_last_date_before", type="identity", formula = ~ runif_censored_date(n = N, observed_rate = 0.1, min_date = date_of_birth + years(60), max_date = threshold_date)) +
+  node("cognitive_impair_hosp_last_date_before", type="identity", formula = ~ runif_censored_date(n = N, observed_rate = 0.1, min_date = date_of_birth + years(60), max_date = threshold_date)) +
+  
   node("asthma_gp_first_date_ever", type="identity", formula = ~ runif_censored_date(n = N, observed_rate = 0.1, min_date = date_of_birth + years(60), max_date = latest_date)) +
   node("afib_gp_first_date_ever", type="identity", formula = ~ runif_censored_date(n = N, observed_rate = 0.1, min_date = date_of_birth + years(60), max_date = latest_date)) +
   node("chd_gp_first_date_ever", type="identity", formula = ~ runif_censored_date(n = N, observed_rate = 0.1, min_date = date_of_birth + years(60), max_date = latest_date)) +
@@ -157,35 +185,62 @@ dag <- empty_dag() +
   node("lrti_gp_last_date_before", type="identity", formula = ~ runif_censored_date(n = N, observed_rate = 0.1, min_date = date_of_birth + years(60), max_date = threshold_date)) +
   node("smoker_gp_last_date_before", type="identity", formula = ~ runif_censored_date(n = N, observed_rate = 0.1, min_date = date_of_birth + years(60), max_date = threshold_date)) +
   node("past_smoker_gp_last_date_before", type="identity", formula = ~ runif_censored_date(n = N, observed_rate = 0.1, min_date = date_of_birth + years(60), max_date = threshold_date)) +
-  node("antihypertensives_rx_last_date_before", type="identity", formula = ~ runif_censored_date(n = N, observed_rate = 0.1, min_date = date_of_birth + years(60), max_date = threshold_date)) +
-  node("statins_rx_last_date_before", type="identity", formula = ~ runif_censored_date(n = N, observed_rate = 0.1, min_date = date_of_birth + years(60), max_date = threshold_date)) +
-  node("fluvax_last_date_before", type="identity", formula = ~ runif_censored_date(n = N, observed_rate = 0.1, min_date = date_of_birth + years(60), max_date = threshold_date)) +
-  node("pneumovax_last_date_before", type="identity", formula = ~ runif_censored_date(n = N, observed_rate = 0.1, min_date = date_of_birth + years(60), max_date = threshold_date)) +
-  node("cognitive_impair_gp_last_date_before", type="identity", formula = ~ runif_censored_date(n = N, observed_rate = 0.1, min_date = date_of_birth + years(60), max_date = threshold_date)) +
   node("stroke_gp_last_date_before", type="identity", formula = ~ runif_censored_date(n = N, observed_rate = 0.1, min_date = date_of_birth + years(60), max_date = threshold_date)) +
   node("tia_gp_last_date_before", type="identity", formula = ~ runif_censored_date(n = N, observed_rate = 0.1, min_date = date_of_birth + years(60), max_date = threshold_date)) +
   node("stroke_gp_first_date_after", type="identity", formula = ~ runif_censored_date(n = N, observed_rate = 0.1, min_date = threshold_date, max_date = latest_date)) +
-  node("tia_gp_first_date_after", type="identity", formula = ~ runif_censored_date(n = N, observed_rate = 0.1, min_date = threshold_date, max_date = latest_date))
+  node("tia_gp_first_date_after", type="identity", formula = ~ runif_censored_date(n = N, observed_rate = 0.1, min_date = threshold_date, max_date = latest_date)) +
+  
+  node("asthma_hosp_first_date_ever", type="identity", formula = ~ runif_censored_date(n = N, observed_rate = 0.1, min_date = date_of_birth + years(60), max_date = latest_date)) +
+  node("afib_hosp_first_date_ever", type="identity", formula = ~ runif_censored_date(n = N, observed_rate = 0.1, min_date = date_of_birth + years(60), max_date = latest_date)) +
+  node("chd_hosp_first_date_ever", type="identity", formula = ~ runif_censored_date(n = N, observed_rate = 0.1, min_date = date_of_birth + years(60), max_date = latest_date)) +
+  node("ckd_hosp_first_date_ever", type="identity", formula = ~ runif_censored_date(n = N, observed_rate = 0.1, min_date = date_of_birth + years(60), max_date = latest_date)) +
+  node("copd_hosp_first_date_ever", type="identity", formula = ~ runif_censored_date(n = N, observed_rate = 0.1, min_date = date_of_birth + years(60), max_date = latest_date)) +
+  node("depression_hosp_first_date_ever", type="identity", formula = ~ runif_censored_date(n = N, observed_rate = 0.1, min_date = date_of_birth + years(60), max_date = latest_date)) +
+  node("t2dm_hosp_first_date_ever", type="identity", formula = ~ runif_censored_date(n = N, observed_rate = 0.1, min_date = date_of_birth + years(60), max_date = latest_date)) +
+  node("epilepsy_hosp_first_date_ever", type="identity", formula = ~ runif_censored_date(n = N, observed_rate = 0.1, min_date = date_of_birth + years(60), max_date = latest_date)) +
+  node("hf_hosp_first_date_ever", type="identity", formula = ~ runif_censored_date(n = N, observed_rate = 0.1, min_date = date_of_birth + years(60), max_date = latest_date)) +
+  node("hypothyroid_hosp_first_date_ever", type="identity", formula = ~ runif_censored_date(n = N, observed_rate = 0.1, min_date = date_of_birth + years(60), max_date = latest_date)) +
+  node("osteoporosis_hosp_first_date_ever", type="identity", formula = ~ runif_censored_date(n = N, observed_rate = 0.1, min_date = date_of_birth + years(60), max_date = latest_date)) +
+  node("pad_hosp_first_date_ever", type="identity", formula = ~ runif_censored_date(n = N, observed_rate = 0.1, min_date = date_of_birth + years(60), max_date = latest_date)) +
+  node("ra_hosp_first_date_ever", type="identity", formula = ~ runif_censored_date(n = N, observed_rate = 0.1, min_date = date_of_birth + years(60), max_date = latest_date)) +
+  node("smi_hosp_first_date_ever", type="identity", formula = ~ runif_censored_date(n = N, observed_rate = 0.1, min_date = date_of_birth + years(60), max_date = latest_date)) +
+  node("obese_hosp_first_date_ever", type="identity", formula = ~ runif_censored_date(n = N, observed_rate = 0.1, min_date = date_of_birth + years(60), max_date = latest_date)) +
+  node("stroke_hosp_last_date_before", type="identity", formula = ~ runif_censored_date(n = N, observed_rate = 0.1, min_date = date_of_birth + years(60), max_date = threshold_date)) +
+  node("tia_hosp_last_date_before", type="identity", formula = ~ runif_censored_date(n = N, observed_rate = 0.1, min_date = date_of_birth + years(60), max_date = threshold_date)) +
+  node("stroke_hosp_first_date_after", type="identity", formula = ~ runif_censored_date(n = N, observed_rate = 0.1, min_date = threshold_date, max_date = latest_date)) +
+  node("tia_hosp_first_date_after", type="identity", formula = ~ runif_censored_date(n = N, observed_rate = 0.1, min_date = threshold_date, max_date = latest_date)) +
+  
+  node("antihypertensives_rx_last_date_before", type="identity", formula = ~ runif_censored_date(n = N, observed_rate = 0.1, min_date = date_of_birth + years(60), max_date = threshold_date)) +
+  node("statins_rx_last_date_before", type="identity", formula = ~ runif_censored_date(n = N, observed_rate = 0.1, min_date = date_of_birth + years(60), max_date = threshold_date)) +
+  node("fluvax_last_date_before", type="identity", formula = ~ runif_censored_date(n = N, observed_rate = 0.1, min_date = date_of_birth + years(60), max_date = threshold_date)) +
+  node("pneumovax_last_date_before", type="identity", formula = ~ runif_censored_date(n = N, observed_rate = 0.1, min_date = date_of_birth + years(60), max_date = threshold_date)) 
 
-## simulate from DAG ----
 
-# set seed
-set.seed(42)
+  ## simulate from DAG ----
 
-# simulate data
-sim_dat <- 
-  sim_from_dag(dag, n_sim=N) |>
-  mutate(
-    patient_id = seq_len(N),
-    .before = 1L,
-  ) |>
-  select(
-    -zostavax_eligible
+  # simulate data
+  sim_dat <-
+    sim_from_dag(dag, n_sim = N) |>
+    mutate(
+      patient_id = seq_len(N),
+      .before = 1L,
+    ) |>
+    select(
+      -zostavax_eligible
+    )
+
+  # define and create output directory
+  output_dir <- here("analysis", "dummy_data")
+  fs::dir_create(output_dir)
+
+
+  # save to disk
+  write_feather(
+    sim_dat,
+    sink = here(
+      output_dir,
+      glue::glue("dummy_dataset_zostavax_{threshold_year}.arrow")
+    )
   )
+}
 
-# define and create output directory
-output_dir <- here("analysis", "dummy_data")
-fs::dir_create(output_dir)
-
-# save to disk
-write_feather(sim_dat, sink = here(output_dir, "dummy_dataset_zostavax.arrow"))

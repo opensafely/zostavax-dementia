@@ -46,13 +46,18 @@ source(here::here("analysis", "common_code", "utility.R"))
 
 # Load analyses ----
 analyses <- read.csv(glue("lib/{vaccine_name}.csv"))
-analysis_group <- unique(analyses$analysis_group)
+threshold_year_analysis_group <- as.list(unique(paste0(
+  "rd_results_",
+  analyses$threshold_year,
+  "_",
+  analyses$analysis_group
+)))
 
 # Combine results into list
 results <- list()
-for (i in analysis_group) {
+for (i in threshold_year_analysis_group) {
   tmp <- read.csv(glue(
-    "output/{vaccine_name}/results/rd_results_{i}.csv"
+    "output/{vaccine_name}/results/{i}.csv"
   ))
   tmp <- tmp[, output_cols]
   results[[i]] <- tmp

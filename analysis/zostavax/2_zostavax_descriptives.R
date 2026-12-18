@@ -7,27 +7,33 @@ library("survival")
 
 # Specify analysis parameters ----
 
-# analysis specific parameters
 vaccine_name <- "zostavax"
-analysis <- "main" # main, 2010, 2016
+
+# get command-line parameters ----
+args <- commandArgs(trailingOnly = TRUE)
+if (length(args) == 0) {
+  threshold_year <- "2013" # 2013, 2010, 2016
+} else {
+  threshold_year <- args[[1]]
+}
 
 # ensure skim outputs do not wrap to new line
 options(width = 200)
 
 # define threshold dates
-if (analysis == "main") {
+if (threshold_year == "2013") {
   dob_threshold_date <- as.Date("1933-09-01")
   threshold_date <- as.Date("2013-09-01")
   end_date <- threshold_date + years(12) - days(1)
 }
 
-if (analysis == "2010") {
+if (threshold_year == "2010") {
   dob_threshold_date <- as.Date("1933-09-01") + years(-3)
   threshold_date <- as.Date("2013-09-01") + years(-3)
   end_date <- threshold_date + years(12) - days(1)
 }
 
-if (analysis == "2016") {
+if (threshold_year == "2016") {
   dob_threshold_date <- as.Date("1933-09-01") + years(3)
   threshold_date <- as.Date("2013-09-01") + years(3)
   end_date <- threshold_date + years(12) - days(1)
@@ -40,7 +46,7 @@ source(here::here("analysis", "common_code", "utility.R"))
 source(here::here("analysis", "common_code", "descriptives.R"))
 
 # create output directory ----
-output_dir <- here("output", vaccine_name, "descriptives", analysis)
+output_dir <- here("output", vaccine_name, "descriptives", threshold_year)
 fs::dir_create(output_dir)
 
 # read and prepare data ----
@@ -48,7 +54,7 @@ df_processed <- read_feather(here(
   "output",
   vaccine_name,
   "processed",
-  glue("dataset_processed_{vaccine_name}_{analysis}.arrow")
+  glue("dataset_processed_{vaccine_name}_{threshold_year}.arrow")
 ))
 
 # add some variables convenient for descriptives
@@ -57,7 +63,7 @@ df_processed <-
   mutate(
     age = as.numeric(age),
     age_fct = as.factor(age),
-    eligibility = .data[[glue("zostavax_eligibility_{analysis}")]],
+    eligibility = .data[[glue("zostavax_eligibility_{threshold_year}")]],
     month_of_birth = floor_date(date_of_birth, "month"), # this should be an identity because currently in OS birth dates are rounded down to 1st of the month
     month_of_birth_fct = fct_reorder(
       scales::label_date(format = "%b '%y")(month_of_birth),
@@ -69,10 +75,8 @@ df_processed <-
     )),
     day_diff_threshold = as.integer(date_of_birth - dob_threshold_date),
     registration_duration = as.integer(threshold_date - reg_start_date + 1L),
-    censor_date = pmin(reg_end_date, date_of_death, na.rm = TRUE),
-    fup_availability = as.numeric(
-      pmin(censor_date, end_date, na.rm = TRUE) - index_date + 1L
-    )
+    censor_date = pmin(reg_end_date, end_date, date_of_death, na.rm = TRUE),
+    fup_availability = as.numeric(censor_date - index_date + 1L)
   )
 
 # print summary of processed dataset - not disclosure controlled, not for release
@@ -83,9 +87,15 @@ capture.output(
 )
 
 # create core analysis dataset with exclusions applied
-df_analysis <-
-  df_processed |> 
-  filter(no_common_exclusions)
+if (threshold_year == "2013") {
+  df_analysis <-
+    df_processed |>
+    filter(no_common_exclusions)
+} else if (threshold_year %in% c("2010", "2016")) {
+  df_analysis <-
+    df_processed |>
+    filter(no_exclusions_control)
+}
 
 # print summary of analysis dataset - not disclosure controlled, not for release
 capture.output(
@@ -94,64 +104,60 @@ capture.output(
   split = FALSE
 )
 
-# create dataset same as analysis dataset but without excluding prior dementia
-df_analysis_keep_prior_dementia <-
-  df_processed |> 
-  filter(!common_exclusions_wo_dementia)
-
 # many variables names are as follows:
 # - [name]_first_date_ever - for outcomes where we are only interested in the very first event (i.e. exclude people with the event before threshold);
 # - [name]_first_date_after - for recurrent outcomes where we don't care about events before threshold;
 # - [name]_before_threshold - T/F columns which indicates whether an individual had the event/diagnosis before the threshold date (either ever or a set time period, depending on protocol)
 
 # look-up list for nice variable names
-variable_labels <-
-  lst(
+variable_lookup <-
+  tribble(
+    ~variable                            , ~label                                  ,
     # Total numbers
-    N = "Total N",
+    "N"                                  , "Total N"                               ,
 
     # primary exposure
-    eligibility = "Eligibility",
+    "eligibility"                        , "Eligibility"                           ,
 
     # demographics
-    age = "Age",
-    age_fct = "Age (cat)",
-    sex = "Sex",
-    ethnicity6 = "Ethnicity",
-    imd_quintile = "Deprivation (by IMD quintile)",
-    region = "Region",
-    registration_duration = "GP registration duration",
+    "age"                                , "Age"                                   ,
+    "age_fct"                            , "Age (cat)"                             ,
+    "sex"                                , "Sex"                                   ,
+    "ethnicity6"                         , "Ethnicity"                             ,
+    "imd_quintile"                       , "Deprivation (by IMD quintile)"         ,
+    "region"                             , "Region"                                ,
+    "registration_duration"              , "GP registration duration"              ,
 
     #prior outcomes
-    shingles_before_threshold = "Prior Shingles",
-    neuralgia_before_threshold = "Prior Neuralgia",
+    "shingles_before_threshold"          , "Prior Shingles"                        ,
+    "neuralgia_before_threshold"         , "Prior Neuralgia"                       ,
 
     # prior disease
-    dementia_exclude_before_threshold = "Dementia",
-    asthma_before_threshold = "Asthma",
-    afib_before_threshold = "Atrial fibrillation",
-    chd_before_threshold = "Coronary heart disease",
-    ckd_before_threshold = "Chronic kidney disease",
-    copd_before_threshold = "Chronic obstructive pulmonary disease",
-    depression_before_threshold = "Depression",
-    t2dm_before_threshold = "Type 2 diabetes",
-    epilepsy_before_threshold = "Epilepsy",
-    hf_before_threshold = "Heart Failure",
-    hypothyroid_before_threshold = "Hypothyroidism",
-    osteoporosis_before_threshold = "Osteoporosis",
-    pad_before_threshold = "peripheral artery disease",
-    ra_before_threshold = "rheumatoid arthritis",
-    stroke_before_threshold = "Stroke",
-    tia_before_threshold = "Transient ischaemic attack",
-    smi_before_threshold = "Serious mental illness",
-    obese_before_threshold = "Obesity",
-    cognitive_impair_before_threshold = "Cognitive impairment",
+    "dementia_exclude_before_threshold"  , "Dementia"                              ,
+    "asthma_before_threshold"            , "Asthma"                                ,
+    "afib_before_threshold"              , "Atrial fibrillation"                   ,
+    "chd_before_threshold"               , "Coronary heart disease"                ,
+    "ckd_before_threshold"               , "Chronic kidney disease"                ,
+    "copd_before_threshold"              , "Chronic obstructive pulmonary disease" ,
+    "depression_before_threshold"        , "Depression"                            ,
+    "t2dm_before_threshold"              , "Type 2 diabetes"                       ,
+    "epilepsy_before_threshold"          , "Epilepsy"                              ,
+    "hf_before_threshold"                , "Heart Failure"                         ,
+    "hypothyroid_before_threshold"       , "Hypothyroidism"                        ,
+    "osteoporosis_before_threshold"      , "Osteoporosis"                          ,
+    "pad_before_threshold"               , "peripheral artery disease"             ,
+    "ra_before_threshold"                , "rheumatoid arthritis"                  ,
+    "stroke_before_threshold"            , "Stroke"                                ,
+    "tia_before_threshold"               , "Transient ischaemic attack"            ,
+    "smi_before_threshold"               , "Serious mental illness"                ,
+    "obese_before_threshold"             , "Obesity"                               ,
+    "cognitive_impair_before_threshold"  , "Cognitive impairment"                  ,
 
     # prior healthcare
-    statins_before_threshold = "Statin use",
-    pneumovax_before_threshold = "Pneumococcal vaccination",
-    fluvax_before_threshold = "Influenza vaccination",
-    antihypertensives_before_threshold = "Antihypertensive use"
+    "statins_before_threshold"           , "Statin use"                            ,
+    "pneumovax_before_threshold"         , "Pneumococcal vaccination"              ,
+    "fluvax_before_threshold"            , "Influenza vaccination"                 ,
+    "antihypertensives_before_threshold" , "Antihypertensive use"
   )
 
 
@@ -162,62 +168,67 @@ variable_labels <-
 # create a table of baseline differences between exposed / not exposed
 # using existing function based on gtsummary package but which also does redaction
 
+rounding.function <- partial(sdc.rounding, threshold = sdc.threshold)
+
 table_balance <-
   df_analysis |>
   mutate(
     N = 1L,
   ) %>%
   table1_summary(
-    group = eligibility,
-    label = variable_labels,
-    threshold = sdc.threshold
-  )
-
-# reformat to wide
-table_balance_wide <-
-  table_balance |>
-  filter(!is.na(group1_level)) |>
-  pivot_wider(
-    id_cols = c(variable, variable_label, variable_level, context),
-    names_from = group1_level,
-    names_sep = "_",
-    values_from = c(n, N, p, mean, sd, p10, p25, median, p75, p90),
-    names_vary = "slowest"
-  )
-
-# save to disk
-write_csv(table_balance_wide, fs::path(output_dir, "table_balance.csv"))
-
-
-# as table of baseline differences above, but INCLUDING people who may have prior dementia diagnosis
-table_balance_keep_prior_dementia <-
-  df_analysis_keep_prior_dementia |>
+    .by = eligibility,
+    variables = variable_lookup$variable,
+    rounding.function = rounding.function
+  ) |>
   mutate(
-    N = 1L,
-  ) %>%
-  table1_summary(
-    group = eligibility,
-    label = variable_labels,
-    threshold = sdc.threshold
-  )
-
-# reformat to wide
-table_balance_keep_prior_dementia_wide <-
-  table_balance_keep_prior_dementia |>
-  filter(!is.na(group1_level)) |>
-  pivot_wider(
-    id_cols = c(variable, variable_label, variable_level, context),
-    names_from = group1_level,
-    names_sep = "_",
-    values_from = c(n, N, p, mean, sd, p10, p25, median, p75, p90),
-    names_vary = "slowest"
+    variable_label = recode_values(
+      variable,
+      from = variable_lookup$variable,
+      to = variable_lookup$label
+    ),
+    .after = variable_level,
+  ) |>
+  filter(
+    !(variable_class == "logical" & variable_level == "FALSE")
   )
 
 # save to disk
-write_csv(
-  table_balance_keep_prior_dementia_wide,
-  fs::path(output_dir, "table_balance_keep_prior_dementia.csv")
-)
+write_csv(table_balance, fs::path(output_dir, "table_balance.csv"))
+
+
+if (threshold_year == "2013") {
+  # For main analysis only
+  # as table of baseline differences above, but INCLUDING people who may have prior dementia diagnosis
+
+  table_balance_keep_prior_dementia <-
+    df_processed |>
+    filter(!common_exclusions_wo_dementia) |>
+    mutate(
+      N = 1L,
+    ) %>%
+    table1_summary(
+      .by = eligibility,
+      variables = variable_lookup$variable,
+      rounding.function = rounding.function
+    ) |>
+    mutate(
+      variable_label = recode_values(
+        variable,
+        from = variable_lookup$variable,
+        to = variable_lookup$label
+      ),
+      .after = variable_level,
+    ) |>
+    filter(
+      !(variable_class == "logical" & variable_level == "FALSE")
+    )
+  # save to disk
+  write_csv(
+    table_balance_keep_prior_dementia,
+    fs::path(output_dir, "table_balance_keep_prior_dementia.csv")
+  )
+}
+
 
 
 # create a table of follow-up availability (time to deregistration, death or end of follow up) after index date
@@ -307,21 +318,23 @@ df_analysis |>
 # Cumulative incidence of vaccination since index date ----
 # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # #
 
-# Cumulative uptake of Zostavax by age in months up to one year after the threshold date
-cumulative_events(df_analysis |> filter(between(age, 79, 80)), "month_of_birth_fct", precision=7, start_date = threshold_date, index_date = threshold_date, 52*7, "zostavax_date_1", "Zostavax by month")
+if (threshold_year %in% c("2013", "2010")) {
+  # Cumulative uptake of Zostavax by age in months up to one year after the threshold date
+  cumulative_events(df_analysis |> filter(between(age, 79, 80)), "month_of_birth_fct", precision=7, start_date = threshold_date, index_date = threshold_date, 52*7, "zostavax_date_1", "Zostavax by month")
 
-# Cumulative uptake of Zostavax by eligibility (born either side of threshold date)
-cumulative_events(df_analysis, "eligibility", precision=7, start_date = threshold_date, index_date = threshold_date, 52*7, "zostavax_date_1", "Zostavax")
+  # Cumulative uptake of Zostavax by eligibility (born either side of threshold date)
+  cumulative_events(df_analysis, "eligibility", precision=7, start_date = threshold_date, index_date = threshold_date, 52*7, "zostavax_date_1", "Zostavax")
 
-# Cumulative uptake of "shingles vaccine snomed code" by age in months up to one year after the threshold date
-cumulative_events(df_analysis |> filter(between(age, 79, 80)), "month_of_birth_fct", precision=7, start_date = threshold_date, index_date = threshold_date, 52*7, "shvacgp_first_date_after", "Shingles vaccine snomed code by month")
+  # Cumulative uptake of "shingles vaccine snomed code" by age in months up to one year after the threshold date
+  cumulative_events(df_analysis |> filter(between(age, 79, 80)), "month_of_birth_fct", precision=7, start_date = threshold_date, index_date = threshold_date, 52*7, "shvacgp_first_date_after", "Shingles vaccine snomed code by month")
 
-# Cumulative uptake of "shingles vaccine snomed code" by eligibility (born either side of threshold date)
-cumulative_events(df_analysis, "eligibility", precision=7, start_date = threshold_date, index_date = threshold_date, 52*7, "shvacgp_first_date_after", "Shingles vaccine snomed code")
+  # Cumulative uptake of "shingles vaccine snomed code" by eligibility (born either side of threshold date)
+  cumulative_events(df_analysis, "eligibility", precision=7, start_date = threshold_date, index_date = threshold_date, 52*7, "shvacgp_first_date_after", "Shingles vaccine snomed code")
 
-# Cumulative uptake of "shingles vaccine snomed code" by eligibility (born either side of threshold date)
-cumulative_events(df_analysis, "eligibility", precision=7, start_date = threshold_date, index_date = threshold_date, 365, "varicella_first_date_after", "Varicella vaccine")
-
+  # Cumulative uptake of "shingles vaccine snomed code" by eligibility (born either side of threshold date)
+  cumulative_events(df_analysis, "eligibility", precision=7, start_date = threshold_date, index_date = threshold_date, 365, "varicella_first_date_after", "Varicella vaccine")
+}
+  
 # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # #
 ## Post-baseline information
 # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # #
@@ -334,60 +347,71 @@ cumulative_events(df_analysis, "eligibility", precision=7, start_date = threshol
 cumulative_events(df_analysis, "eligibility", precision=7, start_date = threshold_date, index_date = index_date, 365, "neuralgia_first_date_after", "Neuralgia")
 cumulative_events(df_analysis, "eligibility", precision=7, start_date = threshold_date, index_date = index_date, 365, "neuralgia_gp_first_date_after", "Neuralgia (GP only)")
 
-cumulative_events(df_analysis |> filter(!dementia_exclude_before_threshold), "eligibility", precision=7, start_date = threshold_date, index_date = index_date, 365, "alzheimers_first_date_ever", "Alzheimers dementia")
-cumulative_events(df_analysis |> filter(!dementia_exclude_before_threshold), "eligibility", precision=7, start_date = threshold_date, index_date = index_date, 365, "vascular_first_date_ever", "Vascular dementia")
-cumulative_events(df_analysis |> filter(!dementia_exclude_before_threshold), "eligibility", precision=7, start_date = threshold_date, index_date = index_date, 365, "dementia_charlson_first_date_ever", "Dementia (Charlson)")
-cumulative_events(df_analysis |> filter(!dementia_exclude_before_threshold), "eligibility", precision=7, start_date = threshold_date, index_date = index_date, 365, "dementia_gp_first_date_ever", "Dementia (GP only)")
-
-cumulative_events(df_analysis |> filter(!asthma_before_threshold), "eligibility", precision=7, start_date = threshold_date, index_date = index_date, 365, "asthma_gp_first_date_ever", "Asthma")
-cumulative_events(df_analysis |> filter(!afib_before_threshold), "eligibility", precision=7, start_date = threshold_date, index_date = index_date, 365, "afib_gp_first_date_ever", "Atrial fibrillation")
-cumulative_events(df_analysis |> filter(!chd_before_threshold), "eligibility", precision=7, start_date = threshold_date, index_date = index_date, 365, "chd_gp_first_date_ever", "Coronary heart disease")
-cumulative_events(df_analysis |> filter(!ckd_before_threshold), "eligibility", precision=7, start_date = threshold_date, index_date = index_date, 365, "ckd_gp_first_date_ever", "Chronic kidney disease")
-cumulative_events(df_analysis |> filter(!copd_before_threshold), "eligibility", precision=7, start_date = threshold_date, index_date = index_date, 365, "copd_gp_first_date_ever", "Chronic obstructive pulmonary disease")
-cumulative_events(df_analysis |> filter(!depression_before_threshold), "eligibility", precision=7, start_date = threshold_date, index_date = index_date, 365, "depression_gp_first_date_ever", "Depression")
-cumulative_events(df_analysis |> filter(!t2dm_before_threshold), "eligibility", precision=7, start_date = threshold_date, index_date = index_date, 365, "t2dm_gp_first_date_ever", "Type 2 diabetes")
-cumulative_events(df_analysis |> filter(!epilepsy_before_threshold), "eligibility", precision=7, start_date = threshold_date, index_date = index_date, 365, "epilepsy_gp_first_date_ever", "Epilepsy")
-cumulative_events(df_analysis |> filter(!hf_before_threshold), "eligibility", precision=7, start_date = threshold_date, index_date = index_date, 365, "hf_gp_first_date_ever", "Heart Failure")
-cumulative_events(df_analysis |> filter(!hypothyroid_before_threshold), "eligibility", precision=7, start_date = threshold_date, index_date = index_date, 365, "hypothyroid_gp_first_date_ever", "Hypothyroidism")
-cumulative_events(df_analysis |> filter(!osteoporosis_before_threshold), "eligibility", precision=7, start_date = threshold_date, index_date = index_date, 365, "osteoporosis_gp_first_date_ever", "Osteoporosis")
-cumulative_events(df_analysis |> filter(!pad_before_threshold), "eligibility", precision=7, start_date = threshold_date, index_date = index_date, 365, "pad_gp_first_date_ever", "Peripheral artery disease")
-cumulative_events(df_analysis |> filter(!ra_before_threshold), "eligibility", precision=7, start_date = threshold_date, index_date = index_date, 365, "ra_gp_first_date_ever", "Rheumatoid arthritis")
-cumulative_events(df_analysis, "eligibility", precision=7, start_date = threshold_date, index_date = index_date, 365, "stroke_gp_first_date_after", "Stroke")
-cumulative_events(df_analysis, "eligibility", precision=7, start_date = threshold_date, index_date = index_date, 365, "tia_gp_first_date_after", "Transient ischaemic attack")
-cumulative_events(df_analysis |> filter(!smi_before_threshold), "eligibility", precision=7, start_date = threshold_date, index_date = index_date, 365, "smi_gp_first_date_ever", "Serious mental illness")
-cumulative_events(df_analysis |> filter(!obese_before_threshold), "eligibility", precision=7, start_date = threshold_date, index_date = index_date, 365, "obese_gp_first_date_ever", "Obesity")
-
+if (threshold_year == "2013") {
+  cumulative_events(df_analysis |> filter(!dementia_exclude_before_threshold), "eligibility", precision=7, start_date = threshold_date, index_date = index_date, 365, "alzheimers_first_date_ever", "Alzheimers dementia")
+  cumulative_events(df_analysis |> filter(!dementia_exclude_before_threshold), "eligibility", precision=7, start_date = threshold_date, index_date = index_date, 365, "vascular_first_date_ever", "Vascular dementia")
+  cumulative_events(df_analysis |> filter(!dementia_exclude_before_threshold), "eligibility", precision=7, start_date = threshold_date, index_date = index_date, 365, "dementia_charlson_first_date_ever", "Dementia (Charlson)")
+  cumulative_events(df_analysis |> filter(!dementia_exclude_before_threshold), "eligibility", precision=7, start_date = threshold_date, index_date = index_date, 365, "dementia_gp_first_date_ever", "Dementia (GP only)")
+} else if (threshold_year %in% c("2010", "2016")) {
+  cumulative_events(df_analysis, "eligibility", precision=7, start_date = threshold_date, index_date = index_date, 365, "alzheimers_first_date_ever", "Alzheimers dementia")
+  cumulative_events(df_analysis, "eligibility", precision=7, start_date = threshold_date, index_date = index_date, 365, "vascular_first_date_ever", "Vascular dementia")
+  cumulative_events(df_analysis, "eligibility", precision=7, start_date = threshold_date, index_date = index_date, 365, "dementia_charlson_first_date_ever", "Dementia (Charlson)")
+  cumulative_events(df_analysis, "eligibility", precision=7, start_date = threshold_date, index_date = index_date, 365, "dementia_gp_first_date_ever", "Dementia (GP only)")
+}
+if (threshold_year == "2013") {
+  cumulative_events(df_analysis |> filter(!asthma_before_threshold), "eligibility", precision=7, start_date = threshold_date, index_date = index_date, 365, "asthma_first_date_ever", "Asthma")
+  cumulative_events(df_analysis |> filter(!afib_before_threshold), "eligibility", precision=7, start_date = threshold_date, index_date = index_date, 365, "afib_first_date_ever", "Atrial fibrillation")
+  cumulative_events(df_analysis |> filter(!chd_before_threshold), "eligibility", precision=7, start_date = threshold_date, index_date = index_date, 365, "chd_first_date_ever", "Coronary heart disease")
+  cumulative_events(df_analysis |> filter(!ckd_before_threshold), "eligibility", precision=7, start_date = threshold_date, index_date = index_date, 365, "ckd_first_date_ever", "Chronic kidney disease")
+  cumulative_events(df_analysis |> filter(!copd_before_threshold), "eligibility", precision=7, start_date = threshold_date, index_date = index_date, 365, "copd_first_date_ever", "Chronic obstructive pulmonary disease")
+  cumulative_events(df_analysis |> filter(!depression_before_threshold), "eligibility", precision=7, start_date = threshold_date, index_date = index_date, 365, "depression_first_date_ever", "Depression")
+  cumulative_events(df_analysis |> filter(!t2dm_before_threshold), "eligibility", precision=7, start_date = threshold_date, index_date = index_date, 365, "t2dm_first_date_ever", "Type 2 diabetes")
+  cumulative_events(df_analysis |> filter(!epilepsy_before_threshold), "eligibility", precision=7, start_date = threshold_date, index_date = index_date, 365, "epilepsy_first_date_ever", "Epilepsy")
+  cumulative_events(df_analysis |> filter(!hf_before_threshold), "eligibility", precision=7, start_date = threshold_date, index_date = index_date, 365, "hf_first_date_ever", "Heart Failure")
+  cumulative_events(df_analysis |> filter(!hypothyroid_before_threshold), "eligibility", precision=7, start_date = threshold_date, index_date = index_date, 365, "hypothyroid_first_date_ever", "Hypothyroidism")
+  cumulative_events(df_analysis |> filter(!osteoporosis_before_threshold), "eligibility", precision=7, start_date = threshold_date, index_date = index_date, 365, "osteoporosis_first_date_ever", "Osteoporosis")
+  cumulative_events(df_analysis |> filter(!pad_before_threshold), "eligibility", precision=7, start_date = threshold_date, index_date = index_date, 365, "pad_first_date_ever", "Peripheral artery disease")
+  cumulative_events(df_analysis |> filter(!ra_before_threshold), "eligibility", precision=7, start_date = threshold_date, index_date = index_date, 365, "ra_first_date_ever", "Rheumatoid arthritis")
+  cumulative_events(df_analysis, "eligibility", precision=7, start_date = threshold_date, index_date = index_date, 365, "stroke_first_date_after", "Stroke")
+  cumulative_events(df_analysis, "eligibility", precision=7, start_date = threshold_date, index_date = index_date, 365, "tia_first_date_after", "Transient ischaemic attack")
+  cumulative_events(df_analysis |> filter(!smi_before_threshold), "eligibility", precision=7, start_date = threshold_date, index_date = index_date, 365, "smi_first_date_ever", "Serious mental illness")
+  cumulative_events(df_analysis |> filter(!obese_before_threshold), "eligibility", precision=7, start_date = threshold_date, index_date = index_date, 365, "obese_first_date_ever", "Obesity")
+}
 
 # Cumulative incidence of outcomes by month of birth, up to 7 years after threshold
 
 # zostavax - start follow up immeidately after threshold
-yearly_cumulative_incidence_by_dob(df_analysis, dob_threshold_date, threshold_date, threshold_date, time_horizon_years=7, "zostavax_date_1", "Zostavax")
+yearly_cumulative_incidence_by_dob(df_analysis, dob_threshold_date, threshold_date, threshold_date, time_horizon_years=12, "zostavax_date_1", "Zostavax")
 
 # outcomes - start follow up from index date
-yearly_cumulative_incidence_by_dob(df_analysis, dob_threshold_date, threshold_date, index_date, time_horizon_years=7, "shingles_first_date_after", "Shingles")
-yearly_cumulative_incidence_by_dob(df_analysis, dob_threshold_date, threshold_date, index_date, time_horizon_years=7, "varicella_first_date_after", "Varicella vaccine")
-yearly_cumulative_incidence_by_dob(df_analysis, dob_threshold_date, threshold_date, index_date, time_horizon_years=7, "neuralgia_first_date_after", "Neuralgia")
-yearly_cumulative_incidence_by_dob(df_analysis |> filter(!dementia_exclude_before_threshold), dob_threshold_date, threshold_date, index_date, time_horizon_years=7, "alzheimers_first_date_ever", "Alzheimers dementia")
-yearly_cumulative_incidence_by_dob(df_analysis |> filter(!dementia_exclude_before_threshold), dob_threshold_date, threshold_date, index_date, time_horizon_years=7, "vascular_first_date_ever", "Vascular dementia")
-yearly_cumulative_incidence_by_dob(df_analysis |> filter(!dementia_exclude_before_threshold), dob_threshold_date, threshold_date, index_date, time_horizon_years=7, "dementia_first_date_ever", "Dementia")
-yearly_cumulative_incidence_by_dob(df_analysis, dob_threshold_date, threshold_date, index_date, time_horizon_years=7, "date_of_death", "All-cause death")
-yearly_cumulative_incidence_by_dob(df_analysis, dob_threshold_date, threshold_date, index_date, time_horizon_years=7, "date_of_death_gp", "All-cause death (TPP only)")
+yearly_cumulative_incidence_by_dob(df_analysis, dob_threshold_date, threshold_date, index_date, time_horizon_years=12, "shingles_first_date_after", "Shingles")
+yearly_cumulative_incidence_by_dob(df_analysis, dob_threshold_date, threshold_date, index_date, time_horizon_years=12, "varicella_first_date_after", "Varicella vaccine")
+yearly_cumulative_incidence_by_dob(df_analysis, dob_threshold_date, threshold_date, index_date, time_horizon_years=12, "neuralgia_first_date_after", "Neuralgia")
+yearly_cumulative_incidence_by_dob(df_analysis |> filter(!dementia_exclude_before_threshold), dob_threshold_date, threshold_date, index_date, time_horizon_years=12, "alzheimers_first_date_ever", "Alzheimers dementia")
+yearly_cumulative_incidence_by_dob(df_analysis |> filter(!dementia_exclude_before_threshold), dob_threshold_date, threshold_date, index_date, time_horizon_years=12, "vascular_first_date_ever", "Vascular dementia")
+yearly_cumulative_incidence_by_dob(df_analysis |> filter(!dementia_exclude_before_threshold), dob_threshold_date, threshold_date, index_date, time_horizon_years=12, "dementia_first_date_ever", "Dementia")
+yearly_cumulative_incidence_by_dob(df_analysis, dob_threshold_date, threshold_date, index_date, time_horizon_years=12, "date_of_death", "All-cause death")
+yearly_cumulative_incidence_by_dob(df_analysis, dob_threshold_date, threshold_date, index_date, time_horizon_years=12, "date_of_death_gp", "All-cause death (TPP only)")
 
-# other covariates - start follow-up from index date
-yearly_cumulative_incidence_by_dob(df_analysis |> filter(!asthma_before_threshold), dob_threshold_date, threshold_date, index_date, time_horizon_years=7, "asthma_gp_first_date_ever", "Asthma")
-yearly_cumulative_incidence_by_dob(df_analysis |> filter(!afib_before_threshold), dob_threshold_date, threshold_date, index_date, time_horizon_years=7, "afib_gp_first_date_ever", "Atrial fibrillation")
-yearly_cumulative_incidence_by_dob(df_analysis |> filter(!chd_before_threshold), dob_threshold_date, threshold_date, index_date, time_horizon_years=7, "chd_gp_first_date_ever", "Coronary heart disease")
-yearly_cumulative_incidence_by_dob(df_analysis |> filter(!ckd_before_threshold), dob_threshold_date, threshold_date, index_date, time_horizon_years=7, "ckd_gp_first_date_ever", "Chronic kidney disease")
-yearly_cumulative_incidence_by_dob(df_analysis |> filter(!copd_before_threshold), dob_threshold_date, threshold_date, index_date, time_horizon_years=7, "copd_gp_first_date_ever", "Chronic obstructive pulmonary disease")
-yearly_cumulative_incidence_by_dob(df_analysis |> filter(!depression_before_threshold), dob_threshold_date, threshold_date, index_date, time_horizon_years=7, "depression_gp_first_date_ever", "Depression")
-yearly_cumulative_incidence_by_dob(df_analysis |> filter(!t2dm_before_threshold), dob_threshold_date, threshold_date, index_date, time_horizon_years=7, "t2dm_gp_first_date_ever", "Type 2 diabetes")
-yearly_cumulative_incidence_by_dob(df_analysis |> filter(!epilepsy_before_threshold), dob_threshold_date, threshold_date, index_date, time_horizon_years=7, "epilepsy_gp_first_date_ever", "Epilepsy")
-yearly_cumulative_incidence_by_dob(df_analysis |> filter(!hf_before_threshold), dob_threshold_date, threshold_date, index_date, time_horizon_years=7, "hf_gp_first_date_ever", "Heart Failure")
-yearly_cumulative_incidence_by_dob(df_analysis |> filter(!hypothyroid_before_threshold), dob_threshold_date, threshold_date, index_date, time_horizon_years=7, "hypothyroid_gp_first_date_ever", "Hypothyroidism")
-yearly_cumulative_incidence_by_dob(df_analysis |> filter(!osteoporosis_before_threshold), dob_threshold_date, threshold_date, index_date, time_horizon_years=7, "osteoporosis_gp_first_date_ever", "Osteoporosis")
-yearly_cumulative_incidence_by_dob(df_analysis |> filter(!pad_before_threshold), dob_threshold_date, threshold_date, index_date, time_horizon_years=7, "pad_gp_first_date_ever", "Peripheral artery disease")
-yearly_cumulative_incidence_by_dob(df_analysis |> filter(!ra_before_threshold), dob_threshold_date, threshold_date, index_date, time_horizon_years=7, "ra_gp_first_date_ever", "Rheumatoid arthritis")
-yearly_cumulative_incidence_by_dob(df_analysis, dob_threshold_date, threshold_date, index_date, time_horizon_years=7, "stroke_gp_first_date_after", "Stroke")
-yearly_cumulative_incidence_by_dob(df_analysis, dob_threshold_date, threshold_date, index_date, time_horizon_years=7, "tia_gp_first_date_after", "Transient ischaemic attack")
-yearly_cumulative_incidence_by_dob(df_analysis |> filter(!smi_before_threshold), dob_threshold_date, threshold_date, index_date, time_horizon_years=7, "smi_gp_first_date_ever", "Serious mental illness")
-yearly_cumulative_incidence_by_dob(df_analysis |> filter(!obese_before_threshold), dob_threshold_date, threshold_date, index_date, time_horizon_years=7, "obese_gp_first_date_ever", "Obesity")
+
+if (threshold_year == "2013") {
+  # other covariates - start follow-up from index date
+  yearly_cumulative_incidence_by_dob(df_analysis |> filter(!asthma_before_threshold), dob_threshold_date, threshold_date, index_date, time_horizon_years=12, "asthma_first_date_ever", "Asthma")
+  yearly_cumulative_incidence_by_dob(df_analysis |> filter(!afib_before_threshold), dob_threshold_date, threshold_date, index_date, time_horizon_years=12, "afib_first_date_ever", "Atrial fibrillation")
+  yearly_cumulative_incidence_by_dob(df_analysis |> filter(!chd_before_threshold), dob_threshold_date, threshold_date, index_date, time_horizon_years=12, "chd_first_date_ever", "Coronary heart disease")
+  yearly_cumulative_incidence_by_dob(df_analysis |> filter(!ckd_before_threshold), dob_threshold_date, threshold_date, index_date, time_horizon_years=12, "ckd_first_date_ever", "Chronic kidney disease")
+  yearly_cumulative_incidence_by_dob(df_analysis |> filter(!copd_before_threshold), dob_threshold_date, threshold_date, index_date, time_horizon_years=12, "copd_first_date_ever", "Chronic obstructive pulmonary disease")
+  yearly_cumulative_incidence_by_dob(df_analysis |> filter(!depression_before_threshold), dob_threshold_date, threshold_date, index_date, time_horizon_years=12, "depression_first_date_ever", "Depression")
+  yearly_cumulative_incidence_by_dob(df_analysis |> filter(!t2dm_before_threshold), dob_threshold_date, threshold_date, index_date, time_horizon_years=12, "t2dm_first_date_ever", "Type 2 diabetes")
+  yearly_cumulative_incidence_by_dob(df_analysis |> filter(!epilepsy_before_threshold), dob_threshold_date, threshold_date, index_date, time_horizon_years=12, "epilepsy_first_date_ever", "Epilepsy")
+  yearly_cumulative_incidence_by_dob(df_analysis |> filter(!hf_before_threshold), dob_threshold_date, threshold_date, index_date, time_horizon_years=12, "hf_first_date_ever", "Heart Failure")
+  yearly_cumulative_incidence_by_dob(df_analysis |> filter(!hypothyroid_before_threshold), dob_threshold_date, threshold_date, index_date, time_horizon_years=12, "hypothyroid_first_date_ever", "Hypothyroidism")
+  yearly_cumulative_incidence_by_dob(df_analysis |> filter(!osteoporosis_before_threshold), dob_threshold_date, threshold_date, index_date, time_horizon_years=12, "osteoporosis_first_date_ever", "Osteoporosis")
+  yearly_cumulative_incidence_by_dob(df_analysis |> filter(!pad_before_threshold), dob_threshold_date, threshold_date, index_date, time_horizon_years=12, "pad_first_date_ever", "Peripheral artery disease")
+  yearly_cumulative_incidence_by_dob(df_analysis |> filter(!ra_before_threshold), dob_threshold_date, threshold_date, index_date, time_horizon_years=12, "ra_first_date_ever", "Rheumatoid arthritis")
+  yearly_cumulative_incidence_by_dob(df_analysis, dob_threshold_date, threshold_date, index_date, time_horizon_years=12, "stroke_first_date_after", "Stroke")
+  yearly_cumulative_incidence_by_dob(df_analysis, dob_threshold_date, threshold_date, index_date, time_horizon_years=12, "tia_first_date_after", "Transient ischaemic attack")
+  yearly_cumulative_incidence_by_dob(df_analysis |> filter(!smi_before_threshold), dob_threshold_date, threshold_date, index_date, time_horizon_years=12, "smi_first_date_ever", "Serious mental illness")
+  yearly_cumulative_incidence_by_dob(df_analysis |> filter(!obese_before_threshold), dob_threshold_date, threshold_date, index_date, time_horizon_years=12, "obese_first_date_ever", "Obesity")
+}
+
