@@ -8,16 +8,28 @@ library("checkmate")
 # Specify command-line arguments ----
 args <- commandArgs(trailingOnly = TRUE)
 if (length(args) == 0) {
-  population <- "general"
+  threshold_year <- "2010"
+  population <- "reduced_excl"
 } else {
-  population <- args[[1]]
+  threshold_year <- args[[1]]
+  population <- args[[2]]
 }
+
+assert_choice(
+  threshold_year,
+  c(
+    "2013",
+    "2010",
+    "2016"
+  )
+)
 
 assert_choice(
   population,
   c(
     "general",
     "reduced_excl",
+    "index_sens",
     "aged78_81",
     "aged77_82",
     "women",
@@ -30,11 +42,22 @@ assert_choice(
 
 # Specify parameters ----
 vaccine_name <- "zostavax"
-analysis <- "main"
-lcd <- as.Date("2025-09-02")
-if (analysis == "main") {
-  index_date <- as.Date("2013-09-01")
+
+
+if (threshold_year == "2013") {
   dob_threshold_date <- as.Date("1933-09-01")
+  threshold_date <- as.Date("2013-09-01")
+  lcd <- as.Date("2025-09-02")
+}
+if (threshold_year == "2010") {
+  dob_threshold_date <- as.Date("1933-09-01") + years(-3)
+  threshold_date <- as.Date("2013-09-01") + years(-3)
+  lcd <- as.Date("2025-09-02") + years(-3)
+}
+if (threshold_year == "2016") {
+  dob_threshold_date <- as.Date("1933-09-01") + years(3)
+  threshold_date <- as.Date("2013-09-01") + years(3)
+  lcd <- as.Date("2025-09-02") + years(3)
 }
 
 # Create output directory ----
@@ -49,7 +72,7 @@ df_processed <- read_feather(here(
   "output",
   vaccine_name,
   "processed",
-  glue("dataset_processed_{vaccine_name}_{analysis}.arrow")
+  glue("dataset_processed_{vaccine_name}_{threshold_year}.arrow")
 ))
 
 # Create population: general ----
@@ -62,6 +85,12 @@ if (population == "general") {
 if (population == "reduced_excl") {
   df_population <- df_processed |>
     filter(common_exclusions_wo_dementia == FALSE)
+}
+
+# Create population: index date sensitivity ----
+if (population == "index_sens") {
+  df_population <- df_processed |>
+    filter(common_exclusions_w_dementia_index_sens == FALSE)
 }
 
 # Create population: aged 78 to 81 ----
@@ -137,39 +166,44 @@ df_analysis <- df_population |>
     pat_end_date,
     month_diff_threshold,
     zostavax_date_1,
+
     # Outcomes: primary
     dementia_first_date_ever,
     shingles_first_date_after,
     neuralgia_first_date_after,
     date_of_death,
+
     # Outcomes: alternative definitions
-    dementia_charlson_gp_first_date_ever,
+    dementia_charlson_first_date_ever,
+
     # Outcomes: dementia subtypes
     alzheimers_first_date_ever,
     vascular_first_date_ever,
+
     # Outcomes: GP-only
     dementia_gp_first_date_ever,
     shingles_gp_first_date_after,
     neuralgia_gp_first_date_after,
     date_of_death_gp,
     # Outcomes: control
-    asthma_gp_first_date_ever,
-    afib_gp_first_date_ever,
-    chd_gp_first_date_ever,
-    ckd_gp_first_date_ever,
-    copd_gp_first_date_ever,
-    depression_gp_first_date_ever,
-    t2dm_gp_first_date_ever,
-    epilepsy_gp_first_date_ever,
-    hf_gp_first_date_ever,
-    hypothyroid_gp_first_date_ever,
-    osteoporosis_gp_first_date_ever,
-    pad_gp_first_date_ever,
-    ra_gp_first_date_ever,
-    smi_gp_first_date_ever,
-    obese_gp_first_date_ever,
-    stroke_gp_first_date_after,
-    tia_gp_first_date_after,
+    asthma_first_date_ever,
+    afib_first_date_ever,
+    chd_first_date_ever,
+    ckd_first_date_ever,
+    copd_first_date_ever,
+    depression_first_date_ever,
+    t2dm_first_date_ever,
+    epilepsy_first_date_ever,
+    hf_first_date_ever,
+    hypothyroid_first_date_ever,
+    osteoporosis_first_date_ever,
+    pad_first_date_ever,
+    ra_first_date_ever,
+    smi_first_date_ever,
+    obese_first_date_ever,
+    stroke_first_date_after,
+    tia_first_date_after,
+
     # Additional exclusions for control outcomes
     asthma_before_threshold,
     afib_before_threshold,
@@ -187,7 +221,16 @@ df_analysis <- df_population |>
     smi_before_threshold,
     obese_before_threshold,
     stroke_before_threshold,
-    tia_before_threshold
+    tia_before_threshold,
+
+    # Additional pre-baseline balance characteristics
+    shingles_last_date_before,
+    smoker_last_date_before,
+    lrti_last_date_before,
+    cognitive_impair_last_date_before,
+    stroke_last_date_before,
+    tia_last_date_before,
+    neuralgia_last_date_before
   )
 
 # Save ----
@@ -201,7 +244,7 @@ arrow::write_feather(
       "dataset_analysis_",
       vaccine_name,
       "_",
-      analysis,
+      threshold_year,
       "_",
       population,
       ".arrow"

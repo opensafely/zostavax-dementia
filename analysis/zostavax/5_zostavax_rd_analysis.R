@@ -9,18 +9,34 @@ library("lubridate")
 # Specify command-line arguments ----
 args <- commandArgs(trailingOnly = TRUE)
 if (length(args) == 0) {
+  threshold_year_arg <- "2010"
   population_arg <- "general"
-  analysis_group_arg <- "alt_outcome"
+  analysis_group_arg <- "reduced_excl"
 } else {
-  population_arg <- args[[1]]
-  analysis_group_arg <- args[[2]]
+  threshold_year_arg <- args[[1]]
+  population_arg <- args[[2]]
+  analysis_group_arg <- args[[3]]
 }
 
 # Specify parameters ----
 vaccine_name <- "zostavax"
-analysis <- "main"
-lcd <- as.Date("2025-09-02")
-dob_threshold_date <- as.Date("1933-09-01")
+
+if (threshold_year_arg == "2013") {
+  dob_threshold_date <- as.Date("1933-09-01")
+  threshold_date <- as.Date("2013-09-01")
+  lcd <- as.Date("2025-09-02")
+}
+if (threshold_year_arg == "2010") {
+  dob_threshold_date <- as.Date("1933-09-01") + years(-3)
+  threshold_date <- as.Date("2013-09-01") + years(-3)
+  lcd <- as.Date("2025-09-02") + years(-3)
+}
+if (threshold_year_arg == "2016") {
+  dob_threshold_date <- as.Date("1933-09-01") + years(3)
+  threshold_date <- as.Date("2013-09-01") + years(3)
+  lcd <- as.Date("2025-09-02") + years(3)
+}
+
 
 # Create output directory ----
 output_dir <- here("output", vaccine_name, "results")
@@ -32,11 +48,22 @@ source(here::here("analysis", "common_code", "extract_rd_results.R"))
 source(here::here("analysis", "common_code", "rd_analysis.R"))
 
 # Check arguments ----
+
+assert_choice(
+  threshold_year_arg,
+  c(
+    "2013",
+    "2010",
+    "2016"
+  )
+)
+
 assert_choice(
   population_arg,
   c(
     "general",
     "reduced_excl",
+    "index_sens",
     "aged78_81",
     "aged77_82",
     "women",
@@ -57,19 +84,25 @@ assert_choice(
     "alt_polynomial",
     "annual_fup",
     "reduced_excl",
+    "index_sens",
     "fixed_bw_aged78_81",
     "fixed_bw_aged77_82",
     "sub_sex_women",
     "sub_sex_men",
     "sub_cogimp_yes",
     "sub_cogimp_no",
-    "thresholdm_no"
+    "thresholdm_no",
+    "pre_outcome",
+    "pre_outcome_reduced_excl"
   )
 )
 
 # Load and filter analyses table ----
 analyses <- read_csv(glue("lib/{vaccine_name}.csv")) |>
-  filter(analysis_group == analysis_group_arg) |>
+  filter(
+    analysis_group == analysis_group_arg,
+    threshold_year == threshold_year_arg
+  ) |>
   mutate(analysis_id = row_number())
 
 # Load MSE-optimal bandwidth ----
@@ -84,7 +117,7 @@ df_population <- read_feather(here::here(
     "dataset_analysis_",
     vaccine_name,
     "_",
-    analysis,
+    threshold_year_arg,
     "_",
     population_arg,
     ".arrow"
@@ -101,28 +134,25 @@ for (i in seq_len(nrow(analyses))) {
     df_excl <- df_population |>
       filter(
         case_when(
-          outcome == "asthma_gp_first_date_ever" ~ asthma_before_threshold == 0,
-          outcome == "afib_gp_first_date_ever" ~ afib_before_threshold == 0,
-          outcome == "chd_gp_first_date_ever" ~ chd_before_threshold == 0,
-          outcome == "ckd_gp_first_date_ever" ~ ckd_before_threshold == 0,
-          outcome == "copd_gp_first_date_ever" ~ copd_before_threshold == 0,
-          outcome == "depression_gp_first_date_ever" ~
+          outcome == "asthma_first_date_ever" ~ asthma_before_threshold == 0,
+          outcome == "afib_first_date_ever" ~ afib_before_threshold == 0,
+          outcome == "chd_first_date_ever" ~ chd_before_threshold == 0,
+          outcome == "ckd_first_date_ever" ~ ckd_before_threshold == 0,
+          outcome == "copd_first_date_ever" ~ copd_before_threshold == 0,
+          outcome == "depression_first_date_ever" ~
             depression_before_threshold == 0,
-          outcome == "t2dm_gp_first_date_ever" ~ t2dm_before_threshold == 0,
-          outcome == "epilepsy_gp_first_date_ever" ~
+          outcome == "t2dm_first_date_ever" ~ t2dm_before_threshold == 0,
+          outcome == "epilepsy_first_date_ever" ~
             epilepsy_before_threshold == 0,
-          outcome == "hf_gp_first_date_ever" ~ hf_before_threshold == 0,
-          outcome == "hypothyroid_gp_first_date_ever" ~
+          outcome == "hf_first_date_ever" ~ hf_before_threshold == 0,
+          outcome == "hypothyroid_first_date_ever" ~
             hypothyroid_before_threshold == 0,
-          outcome == "osteoporosis_gp_first_date_ever" ~
+          outcome == "osteoporosis_first_date_ever" ~
             osteoporosis_before_threshold == 0,
-          outcome == "pad_gp_first_date_ever" ~ pad_before_threshold == 0,
-          outcome == "ra_gp_first_date_ever" ~ ra_before_threshold == 0,
-          outcome == "smi_gp_first_date_ever" ~ smi_before_threshold == 0,
-          outcome == "obese_gp_first_date_ever" ~ obese_before_threshold == 0,
-    #      outcome == "stroke_gp_first_date_after" ~
-    #       stroke_before_threshold == 0,
-    #    outcome == "tia_gp_first_date_after" ~ tia_before_threshold == 0,
+          outcome == "pad_first_date_ever" ~ pad_before_threshold == 0,
+          outcome == "ra_first_date_ever" ~ ra_before_threshold == 0,
+          outcome == "smi_first_date_ever" ~ smi_before_threshold == 0,
+          outcome == "obese_first_date_ever" ~ obese_before_threshold == 0,
           TRUE ~ TRUE
         )
       )
@@ -137,7 +167,7 @@ for (i in seq_len(nrow(analyses))) {
       pat_end_date,
       month_diff_threshold,
       glue("{vaccine_name}_date_1"),
-      outcome
+      all_of(outcome)
     )
 
   ## Define threshold ----
@@ -146,10 +176,17 @@ for (i in seq_len(nrow(analyses))) {
     format = "%d-%m-%Y"
   )
 
-  index <- as.Date(
-    paste0("01-02-", analyses$threshold_year[i] + 1),
-    format = "%d-%m-%Y"
-  ) 
+  index <- if (analyses$analysis_group[i] == "index_sens") {
+    as.Date(
+      paste0("01-09-", analyses$threshold_year[i] + 1),
+      format = "%d-%m-%Y"
+    )
+  } else {
+    as.Date(
+      paste0("01-02-", analyses$threshold_year[i] + 1),
+      format = "%d-%m-%Y"
+    )
+  }
 
   ## Define end date ----
   if (!is.na(analyses$end_date_years[i])) {
@@ -162,6 +199,8 @@ for (i in seq_len(nrow(analyses))) {
   if (!is.na(analyses$msebw_multiplier[i])) {
     h_left <- analyses$msebw_multiplier[i] * rd_msebw$h_left
     h_right <- analyses$msebw_multiplier[i] * rd_msebw$h_right
+    b_left <- analyses$msebw_multiplier[i] * rd_msebw$b_left
+    b_right <- analyses$msebw_multiplier[i] * rd_msebw$b_right
   } else if (grepl("fixed_bw", analysis_group_arg)) {
     bw <- case_match(
       analysis_group_arg,
@@ -171,6 +210,8 @@ for (i in seq_len(nrow(analyses))) {
     )
     h_left <- bw
     h_right <- bw
+    b_left <- NULL # will be determined by rdrobust()
+    b_right <- NULL # will be determined by rdrobust()
   }
 
   ## Set design ----
@@ -185,6 +226,7 @@ for (i in seq_len(nrow(analyses))) {
     data = df_analysis,
     design = design,
     bandwidth = c(h_left, h_right),
+    bias_bandwidth = c(b_left, b_right),
     threshold = threshold,
     kernel = analyses$kernel[i],
     polynomial = analyses$polynomial[i],
@@ -219,6 +261,6 @@ write_csv(
   here::here(
     "output",
     vaccine_name,
-    glue("results/rd_results_{analysis_group_arg}.csv")
+    glue("results/rd_results_{threshold_year_arg}_{analysis_group_arg}.csv")
   )
 )

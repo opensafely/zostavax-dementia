@@ -6,11 +6,11 @@ library("glue")
 
 # Specify parameters ----
 vaccine_name <- "zostavax"
-analysis <- "main" # main, 2010, 2016
+threshold_year <- "2013"
 population <- "general"
 lcd <- as.Date("2025-09-02")
 msebw_outcome <- "dementia_first_date_ever"
-if (analysis == "main") {
+if (threshold_year == "2013") {
   index_date <- as.Date("2013-09-01")
   dob_threshold_date <- as.Date("1933-09-01")
 }
@@ -33,7 +33,7 @@ df_population <- open_dataset(
       "dataset_analysis_",
       vaccine_name,
       "_",
-      analysis,
+      threshold_year,
       "_",
       population,
       ".arrow"
