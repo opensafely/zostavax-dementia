@@ -12,3 +12,4 @@ venv/
 .Rproj.user/
 .devcontainer/ehrql-main/
 analysis/specify_paths.R
+report_files/*

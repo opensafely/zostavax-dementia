@@ -1,7 +1,6 @@
 ---
 title: "zostavax-dementia"
 output: pdf_document
-classoption: landscape
 date: "`r Sys.Date()`"
 ---
 
@@ -9,22 +8,23 @@ date: "`r Sys.Date()`"
 knitr::opts_chunk$set(echo = TRUE)
 ```
 
-```{r plots, include=FALSE}
+```{r parameters, include=FALSE}
 vaccine_name <- "zostavax"
+```
+
+```{r plots, include=FALSE}
 source(glue::glue("analysis/specify_paths.R"))
-source(glue::glue("analysis/{vaccine_name}/7_plot_scatter.R"))
-source(glue::glue("analysis/{vaccine_name}/8_plot_annual_fup.R"))
-source(glue::glue("analysis/{vaccine_name}/9_plot_sensitivity.R"))
-source(glue::glue("analysis/{vaccine_name}/10_plot_thresholdyr.R"))
-source(glue::glue("analysis/{vaccine_name}/11_plot_altoutcome.R"))
-source(glue::glue("analysis/{vaccine_name}/12_plot_descriptives.R"))
+source("analysis/post-release/fn-plot_cumulative_events.R")
+source("analysis/post-release/fn-plot_yearly_cumulative_incidence_by_dob.R")
+source(glue::glue("analysis/post-release/7_{vaccine_name}_plot_scatter.R"))
+source(glue::glue("analysis/post-release/8_{vaccine_name}_plot_annual_fup.R"))
+# source(glue::glue("analysis/post-release/9_{vaccine_name}_plot_sensitivity.R"))
+# source(glue::glue("analysis/post-release/10_{vaccine_name}_plot_thresholdyr.R"))
+# source(glue::glue("analysis/post-release/11_{vaccine_name}_plot_altoutcome.R"))
+# source(glue::glue("analysis/post-release/12_{vaccine_name}_plot_descriptives.R"))
 ```
 
 These results are strictly confidential and can only be shared with project team. 
-
-This report has been generated using data release [01M6ZX7A7Y3BVKF91JSGDYK5XN](https://jobs.opensafely.org/the-effect-of-herpes-zoster-vaccines-on-incident-dementia-in-england/zostavax-dementia/releases/01M6ZX7A7Y3BVKF91JSGDYK5XN/).
-
-This report does not include patient characteristics, which were missing from the release, and the threshold year analyses, which need to be corrected.
 
 ## MSE-optimal bandwidth
 
@@ -32,8 +32,7 @@ The MSE-optimal bandwidth was derived using dementia as the outcome and was used
 
 ```{r msebw, warning=FALSE, message=FALSE, echo=FALSE}
 df_msebw <- read.csv(glue::glue(
-  release_dir,
-  "{vaccine_name}/setup/rd_msebw.csv"
+  "release/{vaccine_name}/setup/rd_msebw.csv"
 ))
 
 knitr::kable(
@@ -46,291 +45,245 @@ knitr::kable(
 
 ## Cumulative incidence of zostavax
 ``` {r cuminc_zostavax, warning=FALSE, message=FALSE, echo=FALSE, fig.width=11, fig.height=7}
-plot_cumulative_events(event_name = "Zostavax by month", time_horizon = 364, group = "month_of_birth_fct")
+plot_cumulative_events(
+  vaccine_name = vaccine_name,
+  threshold_year = 2013,
+  group = "month_of_birth_fct",
+  group_name = "Month of birth",
+  time_horizon = 52*7,
+  event_name = "Zostavax by month")
 ```
 
 \newpage
 
-## Annual cumulative incidence of zostavax
-``` {r yrcuminc_zostavax, warning=FALSE, message=FALSE, echo=FALSE, fig.width=11, fig.height=7}
-plot_yearly_cumulative_incidence_by_dob(event_name = "Zostavax")
+```{r annual_cumulative_incidence, results='asis', warning=FALSE, message=FALSE, echo=FALSE, fig.width=11, fig.height=7}
+
+files <- list.files(
+  "release/zostavax/descriptives/",
+  pattern = "yearly_cumulative_incidence_by_dob_.*\\.csv$",
+  recursive = TRUE,
+  full.names = TRUE
+)
+
+year_event <- data.frame(
+  year = basename(dirname(files)),
+  event = sub(
+    "yearly_cumulative_incidence_by_dob_(.*)\\.csv$",
+    "\\1",
+    basename(files)
+  ),
+  file = files
+)
+
+year_event <- year_event[year_event$year!="main",]
+
+for (x in 1:nrow(year_event)) {
+  
+  cat("\\newpage\n\n")
+  cat("## Annual cumulative incidence: ", year_event[x,]$event, " (", year_event[x,]$year, " cohort)\n\n", sep = "")
+  
+  print(
+    plot_yearly_cumulative_incidence_by_dob(
+      vaccine_name = vaccine_name,
+      threshold_year = year_event[x,]$year,
+      event_name = year_event[x,]$event
+    )
+  )
+}
 ```
 
 \newpage
 
-## Annual cumulative incidence of shingles
-``` {r yrcuminc_shingles, warning=FALSE, message=FALSE, echo=FALSE, fig.width=11, fig.height=7}
-plot_yearly_cumulative_incidence_by_dob(event_name = "Shingles")
+## Regression discontinuity analysis of shingles
+```{r rd_shingles, warning=FALSE, message=FALSE, echo=FALSE, fig.width=11, fig.height=7}
+plot_rd(rd = "both", outcome = "shingles", time_horizon = 12, ymin = 4, ymax = 12, ytxt = 9)
 ```
 
 \newpage
 
-## Annual cumulative incidence of dementia
-``` {r yrcuminc_dementia, warning=FALSE, message=FALSE, echo=FALSE, fig.width=11, fig.height=7}
-plot_yearly_cumulative_incidence_by_dob(event_name = "Dementia")
+## Regression discontinuity analysis of shingles, annual follow-up
+```{r shingles_afup, warning=FALSE, message=FALSE, echo=FALSE, fig.width=11, fig.height=7}
+plot_annual_fup(outcome = "shingles", ymin = -3, ymax = 0.5)
+```
+
+<!-- \newpage -->
+
+<!-- ## Sharp regression discontinuity analysis of shingles, sensitivity and subgroups -->
+<!-- ```{r shingles_sharp_sens, warning=FALSE, message=FALSE, echo=FALSE, fig.width=11, fig.height=7} -->
+<!-- plot_sensitivity(rd = "sharp", outcome = "shingles") -->
+<!-- ``` -->
+
+<!-- \newpage -->
+
+<!-- ## Sharp regression discontinuity analysis of shingles, alternative definitions -->
+<!-- ```{r shingles_sharp_altout, warning=FALSE, message=FALSE, echo=FALSE, fig.width=11, fig.height=7} -->
+<!-- plot_altoutcome(rd = "sharp", outcome_group = "alternative", outcome = "shingles") -->
+<!-- ``` -->
+
+<!-- \newpage -->
+
+<!-- ## Fuzzy regression discontinuity analysis of shingles, sensitivity and subgroups -->
+<!-- ```{r shingles_fuzzy_sens, warning=FALSE, message=FALSE, echo=FALSE, fig.width=11, fig.height=7} -->
+<!-- plot_sensitivity(rd = "fuzzy", outcome = "shingles") -->
+<!-- ``` -->
+
+<!-- \newpage -->
+
+<!-- ## Fuzzy regression discontinuity analysis of shingles, alternative definitions -->
+<!-- ```{r shingles_fuzzy_altout, warning=FALSE, message=FALSE, echo=FALSE, fig.width=11, fig.height=7} -->
+<!-- plot_altoutcome(rd = "fuzzy", outcome_group = "alternative", outcome = "shingles") -->
+<!-- ``` -->
+
+\newpage
+
+## Regression discontinuity analysis of dementia
+```{r rd_dementia, warning=FALSE, message=FALSE, echo=FALSE, fig.width=11, fig.height=7}
+plot_rd(rd = "both", outcome = "dementia", time_horizon = 12, ymin = 24, ymax = 50, ytxt = 42)
 ```
 
 \newpage
 
-## Annual cumulative incidence of post-herpetic neuralgia
-``` {r yrcuminc_neuralgia, warning=FALSE, message=FALSE, echo=FALSE, fig.width=11, fig.height=7}
-plot_yearly_cumulative_incidence_by_dob(event_name = "Neuralgia")
+## Regression discontinuity analysis of dementia, annual follow-up
+```{r dementia_afup, warning=FALSE, message=FALSE, echo=FALSE, fig.width=11, fig.height=7}
+plot_annual_fup(outcome = "dementia", ymin = -2, ymax = 2)
+```
+
+<!-- \newpage -->
+
+<!-- ## Sharp regression discontinuity analysis of dementia, sensitivity and subgroups -->
+<!-- ```{r dementia_sharp_sens, warning=FALSE, message=FALSE, echo=FALSE, fig.width=11, fig.height=7} -->
+<!-- plot_sensitivity(rd = "sharp", outcome = "dementia") -->
+<!-- ``` -->
+
+<!-- \newpage -->
+
+<!-- ## Sharp regression discontinuity analysis of dementia, dementia subtypes -->
+<!-- ```{r dementia_sharp_subtypes, warning=FALSE, message=FALSE, echo=FALSE, fig.width=11, fig.height=7} -->
+<!-- plot_altoutcome(rd = "sharp", outcome_group = "subtype") -->
+<!-- ``` -->
+
+<!-- \newpage -->
+
+<!-- ## Sharp regression discontinuity analysis of dementia, alternative definitions -->
+<!-- ```{r dementia_sharp_altout, warning=FALSE, message=FALSE, echo=FALSE, fig.width=11, fig.height=7} -->
+<!-- plot_altoutcome(rd = "sharp", outcome_group = "alternative", outcome = "dementia") -->
+<!-- ``` -->
+
+<!-- \newpage -->
+
+<!-- ## Fuzzy regression discontinuity analysis of dementia, sensitivity and subgroups -->
+<!-- ```{r dementia_fuzzy_sens, warning=FALSE, message=FALSE, echo=FALSE, fig.width=11, fig.height=7} -->
+<!-- plot_sensitivity(rd = "fuzzy", outcome = "dementia") -->
+<!-- ``` -->
+
+<!-- \newpage -->
+
+<!-- ## Fuzzy regression discontinuity analysis of dementia, dementia subtypes -->
+<!-- ```{r dementia_fuzzy_subtypes, warning=FALSE, message=FALSE, echo=FALSE, fig.width=11, fig.height=7} -->
+<!-- plot_altoutcome(rd = "fuzzy", outcome_group = "subtype") -->
+<!-- ``` -->
+
+<!-- \newpage -->
+
+<!-- ## Fuzzy regression discontinuity analysis of dementia, alternative definitions -->
+<!-- ```{r dementia_fuzzy_altout, warning=FALSE, message=FALSE, echo=FALSE, fig.width=11, fig.height=7} -->
+<!-- plot_altoutcome(rd = "fuzzy", outcome_group = "alternative", outcome = "dementia") -->
+<!-- ``` -->
+
+\newpage
+
+## Regression discontinuity analysis of post-herpetic neuralgia
+```{r rd_neuralgia, warning=FALSE, message=FALSE, echo=FALSE, fig.width=11, fig.height=7}
+plot_rd(rd = "both", outcome = "neuralgia", time_horizon = 12, ymin = 0, ymax = 3, ytxt = 1.7)
 ```
 
 \newpage
 
-## Annual cumulative incidence of all-cause death
-``` {r yrcuminc_death, warning=FALSE, message=FALSE, echo=FALSE, fig.width=11, fig.height=7}
-plot_yearly_cumulative_incidence_by_dob(event_name = "All-cause death")
+## Regression discontinuity analysis of post-herpetic neuralgia, annual follow-up
+```{r neuralgia_afup, warning=FALSE, message=FALSE, echo=FALSE, fig.width=11, fig.height=7}
+plot_annual_fup(outcome = "neuralgia", ymin = -1, ymax = 0.5)
+```
+
+<!-- \newpage -->
+
+<!-- ## Sharp regression discontinuity analysis of post-herpetic neuralgia, sensitivity and subgroups -->
+<!-- ```{r neuralgia_sharp_sens, warning=FALSE, message=FALSE, echo=FALSE, fig.width=11, fig.height=7} -->
+<!-- plot_sensitivity(rd = "sharp", outcome = "neuralgia") -->
+<!-- ``` -->
+
+<!-- \newpage -->
+
+<!-- ## Sharp regression discontinuity analysis of post-herpetic neuralgia, alternative definitions -->
+<!-- ```{r neuralgia_sharp_altout, warning=FALSE, message=FALSE, echo=FALSE, fig.width=11, fig.height=7} -->
+<!-- plot_altoutcome(rd = "sharp", outcome_group = "alternative", outcome = "neuralgia") -->
+<!-- ``` -->
+
+<!-- \newpage -->
+
+<!-- ## Fuzzy regression discontinuity analysis of post-herpetic neuralgia, sensitivity and subgroups -->
+<!-- ```{r neuralgia_fuzzy_sens, warning=FALSE, message=FALSE, echo=FALSE, fig.width=11, fig.height=7} -->
+<!-- plot_sensitivity(rd = "fuzzy", outcome = "neuralgia") -->
+<!-- ``` -->
+
+
+<!-- ## Fuzzy regression discontinuity analysis of post-herpetic neuralgia, alternative definitions -->
+<!-- ```{r neuralgia_fuzzy_altout, warning=FALSE, message=FALSE, echo=FALSE, fig.width=11, fig.height=7} -->
+<!-- plot_altoutcome(rd = "fuzzy", outcome_group = "alternative", outcome = "neuralgia") -->
+<!-- ``` -->
+
+\newpage
+
+## Regression discontinuity analysis of all-cause death
+```{r rd_death, warning=FALSE, message=FALSE, echo=FALSE, fig.width=11, fig.height=7}
+plot_rd(rd = "both", outcome = "all-cause death", time_horizon = 12, ymin = 40, ymax = 80, ytxt = 70)
 ```
 
 \newpage
 
-## Sharp regression discontinuity analysis of shingles
-```{r shingles_sharp, warning=FALSE, message=FALSE, echo=FALSE, fig.width=11, fig.height=7}
-plot_rd(rd = "sharp", outcome = "shingles", time_horizon = 12, ymin = 4, ymax = 12, ytxt = 9)
+## Regression discontinuity analysis of all-cause death, annual follow-up
+```{r death_afup, warning=FALSE, message=FALSE, echo=FALSE, fig.width=11, fig.height=7}
+plot_annual_fup(outcome = "all-cause death", ymin = -2.5, ymax = 1.5)
 ```
 
-\newpage
+<!-- \newpage -->
 
-## Sharp regression discontinuity analysis of shingles, annual follow-up
-```{r shingles_sharp_afup, warning=FALSE, message=FALSE, echo=FALSE, fig.width=11, fig.height=7}
-plot_annual_fup(rd = "sharp", outcome = "shingles", ymin = -3, ymax = 0.5)
-```
+<!-- ## Sharp regression discontinuity analysis of all-cause death, sensitivity and subgroups -->
+<!-- ```{r death_sharp_sens, warning=FALSE, message=FALSE, echo=FALSE, fig.width=11, fig.height=7} -->
+<!-- plot_sensitivity(rd = "sharp", outcome = "all-cause death") -->
+<!-- ``` -->
 
-\newpage
+<!-- \newpage -->
 
-## Sharp regression discontinuity analysis of shingles, sensitivity and subgroups
-```{r shingles_sharp_sens, warning=FALSE, message=FALSE, echo=FALSE, fig.width=11, fig.height=7}
-plot_sensitivity(rd = "sharp", outcome = "shingles")
-```
+<!-- ## Sharp regression discontinuity analysis of all-cause death, alternative definitions -->
+<!-- ```{r death_sharp_altout, warning=FALSE, message=FALSE, echo=FALSE, fig.width=11, fig.height=7} -->
+<!-- plot_altoutcome(rd = "sharp", outcome_group = "alternative", outcome = "death") -->
+<!-- ``` -->
 
-\newpage
 
-## Sharp regression discontinuity analysis of shingles, alternative definitions
-```{r shingles_sharp_altout, warning=FALSE, message=FALSE, echo=FALSE, fig.width=11, fig.height=7}
-plot_altoutcome(rd = "sharp", outcome_group = "alternative", outcome = "shingles")
-```
+<!-- \newpage -->
 
-\newpage
+<!-- ## Fuzzy regression discontinuity analysis of all-cause death, sensitivity and subgroups -->
+<!-- ```{r death_fuzzy_sens, warning=FALSE, message=FALSE, echo=FALSE, fig.width=11, fig.height=7} -->
+<!-- plot_sensitivity(rd = "fuzzy", outcome = "all-cause death") -->
+<!-- ``` -->
 
-## Fuzzy regression discontinuity analysis of shingles
-```{r shingles_fuzzy, warning=FALSE, message=FALSE, echo=FALSE, fig.width=11, fig.height=7} 
-plot_rd(rd = "fuzzy", outcome = "shingles", time_horizon = 12, ymin = 4, ymax = 12, ytxt = 9)
-```
+<!-- \newpage -->
 
-\newpage
+<!-- ## Fuzzy regression discontinuity analysis of all-cause death, alternative definitions -->
+<!-- ```{r death_fuzzy_altout, warning=FALSE, message=FALSE, echo=FALSE, fig.width=11, fig.height=7} -->
+<!-- plot_altoutcome(rd = "fuzzy", outcome_group = "alternative", outcome = "death") -->
+<!-- ``` -->
 
-## Fuzzy regression discontinuity analysis of shingles, annual follow-up
-```{r shingles_fuzzy_afup, warning=FALSE, message=FALSE, echo=FALSE, fig.width=11, fig.height=7}
-plot_annual_fup(rd = "fuzzy", outcome = "shingles", ymin = -3, ymax = 0.5)
-```
+<!-- \newpage -->
 
-\newpage
+<!-- ## Sharp regression discontinuity analysis of alternative outcomes -->
+<!-- ```{r altoutcomes_sharp, warning=FALSE, message=FALSE, echo=FALSE, fig.width=11, fig.height=7} -->
+<!-- plot_altoutcome(rd = "sharp", outcome_group = "control") -->
+<!-- ``` -->
 
-## Fuzzy regression discontinuity analysis of shingles, sensitivity and subgroups
-```{r shingles_fuzzy_sens, warning=FALSE, message=FALSE, echo=FALSE, fig.width=11, fig.height=7}
-plot_sensitivity(rd = "fuzzy", outcome = "shingles")
-```
+<!-- \newpage -->
 
-\newpage
-
-## Fuzzy regression discontinuity analysis of shingles, alternative definitions
-```{r shingles_fuzzy_altout, warning=FALSE, message=FALSE, echo=FALSE, fig.width=11, fig.height=7}
-plot_altoutcome(rd = "fuzzy", outcome_group = "alternative", outcome = "shingles")
-```
-
-\newpage
-
-## Sharp regression discontinuity analysis of dementia
-```{r dementia_sharp, warning=FALSE, message=FALSE, echo=FALSE, fig.width=11, fig.height=7} 
-plot_rd(rd = "sharp", outcome = "dementia", time_horizon = 12, ymin = 24, ymax = 50, ytxt = 42)
-```
-
-\newpage
-
-## Sharp regression discontinuity analysis of dementia, annual follow-up
-```{r dementia_sharp_afup, warning=FALSE, message=FALSE, echo=FALSE, fig.width=11, fig.height=7}
-plot_annual_fup(rd = "sharp", outcome = "dementia", ymin = -2, ymax = 2)
-```
-
-\newpage
-
-## Sharp regression discontinuity analysis of dementia, sensitivity and subgroups
-```{r dementia_sharp_sens, warning=FALSE, message=FALSE, echo=FALSE, fig.width=11, fig.height=7}
-plot_sensitivity(rd = "sharp", outcome = "dementia")
-```
-
-\newpage
-
-## Sharp regression discontinuity analysis of dementia, dementia subtypes
-```{r dementia_sharp_subtypes, warning=FALSE, message=FALSE, echo=FALSE, fig.width=11, fig.height=7}
-plot_altoutcome(rd = "sharp", outcome_group = "subtype")
-```
-
-\newpage
-
-## Sharp regression discontinuity analysis of dementia, alternative definitions
-```{r dementia_sharp_altout, warning=FALSE, message=FALSE, echo=FALSE, fig.width=11, fig.height=7}
-plot_altoutcome(rd = "sharp", outcome_group = "alternative", outcome = "dementia")
-```
-
-\newpage
-
-## Fuzzy regression discontinuity analysis of dementia
-```{r dementia_fuzzy, warning=FALSE, message=FALSE, echo=FALSE, fig.width=11, fig.height=7} 
-plot_rd(rd = "fuzzy", outcome = "dementia", time_horizon = 12, ymin = 24, ymax = 50, ytxt = 42)
-```
-
-\newpage
-
-## Fuzzy regression discontinuity analysis of dementia, annual follow-up
-```{r dementia_fuzzy_afup, warning=FALSE, message=FALSE, echo=FALSE, fig.width=11, fig.height=7}
-plot_annual_fup(rd = "fuzzy", outcome = "dementia", ymin = -2, ymax = 2)
-```
-
-\newpage
-
-## Fuzzy regression discontinuity analysis of dementia, sensitivity and subgroups
-```{r dementia_fuzzy_sens, warning=FALSE, message=FALSE, echo=FALSE, fig.width=11, fig.height=7}
-plot_sensitivity(rd = "fuzzy", outcome = "dementia")
-```
-
-\newpage
-
-## Fuzzy regression discontinuity analysis of dementia, dementia subtypes
-```{r dementia_fuzzy_subtypes, warning=FALSE, message=FALSE, echo=FALSE, fig.width=11, fig.height=7}
-plot_altoutcome(rd = "fuzzy", outcome_group = "subtype")
-```
-
-\newpage
-
-## Fuzzy regression discontinuity analysis of dementia, alternative definitions
-```{r dementia_fuzzy_altout, warning=FALSE, message=FALSE, echo=FALSE, fig.width=11, fig.height=7}
-plot_altoutcome(rd = "fuzzy", outcome_group = "alternative", outcome = "dementia")
-```
-
-\newpage
-
-## Sharp regression discontinuity analysis of post-herpetic neuralgia
-```{r neuralgia_sharp, warning=FALSE, message=FALSE, echo=FALSE, fig.width=11, fig.height=7}
-plot_rd(rd = "sharp", outcome = "neuralgia", time_horizon = 12, ymin = 0, ymax = 3, ytxt = 1.7)
-```
-
-\newpage
-
-## Sharp regression discontinuity analysis of post-herpetic neuralgia, annual follow-up
-```{r neuralgia_sharp_afup, warning=FALSE, message=FALSE, echo=FALSE, fig.width=11, fig.height=7}
-plot_annual_fup(rd = "sharp", outcome = "neuralgia", ymin = -1, ymax = 0.5)
-```
-
-\newpage
-
-## Sharp regression discontinuity analysis of post-herpetic neuralgia, sensitivity and subgroups
-```{r neuralgia_sharp_sens, warning=FALSE, message=FALSE, echo=FALSE, fig.width=11, fig.height=7}
-plot_sensitivity(rd = "sharp", outcome = "neuralgia")
-```
-
-\newpage
-
-## Sharp regression discontinuity analysis of post-herpetic neuralgia, alternative definitions
-```{r neuralgia_sharp_altout, warning=FALSE, message=FALSE, echo=FALSE, fig.width=11, fig.height=7}
-plot_altoutcome(rd = "sharp", outcome_group = "alternative", outcome = "neuralgia")
-```
-
-\newpage
-
-## Fuzzy regression discontinuity analysis of post-herpetic neuralgia
-```{r neuralgia_fuzzy, warning=FALSE, message=FALSE, echo=FALSE, fig.width=11, fig.height=7}
-plot_rd(rd = "fuzzy", outcome = "neuralgia", time_horizon = 12, ymin = 0, ymax = 3, ytxt = 1.7)
-```
-
-\newpage
-
-## Fuzzy regression discontinuity analysis of post-herpetic neuralgia, annual follow-up
-```{r neuralgia_fuzzy_afup, warning=FALSE, message=FALSE, echo=FALSE, fig.width=11, fig.height=7}
-plot_annual_fup(rd = "fuzzy", outcome = "neuralgia", ymin = -1, ymax = 0.5)
-```
-
-\newpage
-
-## Fuzzy regression discontinuity analysis of post-herpetic neuralgia, sensitivity and subgroups
-```{r neuralgia_fuzzy_sens, warning=FALSE, message=FALSE, echo=FALSE, fig.width=11, fig.height=7}
-plot_sensitivity(rd = "fuzzy", outcome = "neuralgia")
-```
-
-
-## Fuzzy regression discontinuity analysis of post-herpetic neuralgia, alternative definitions
-```{r neuralgia_fuzzy_altout, warning=FALSE, message=FALSE, echo=FALSE, fig.width=11, fig.height=7}
-plot_altoutcome(rd = "fuzzy", outcome_group = "alternative", outcome = "neuralgia")
-```
-
-\newpage
-
-## Sharp regression discontinuity analysis of all-cause death
-```{r death_sharp, warning=FALSE, message=FALSE, echo=FALSE, fig.width=11, fig.height=7}
-plot_rd(rd = "sharp", outcome = "all-cause death", time_horizon = 12, ymin = 40, ymax = 80, ytxt = 65)
-```
-
-\newpage
-
-## Sharp regression discontinuity analysis of all-cause death, annual follow-up
-```{r death_sharp_afup, warning=FALSE, message=FALSE, echo=FALSE, fig.width=11, fig.height=7}
-plot_annual_fup(rd = "sharp", outcome = "all-cause death", ymin = -2.5, ymax = 1.5)
-```
-
-\newpage
-
-## Sharp regression discontinuity analysis of all-cause death, sensitivity and subgroups
-```{r death_sharp_sens, warning=FALSE, message=FALSE, echo=FALSE, fig.width=11, fig.height=7}
-plot_sensitivity(rd = "sharp", outcome = "all-cause death")
-```
-
-\newpage
-
-## Sharp regression discontinuity analysis of all-cause death, alternative definitions
-```{r death_sharp_altout, warning=FALSE, message=FALSE, echo=FALSE, fig.width=11, fig.height=7}
-plot_altoutcome(rd = "sharp", outcome_group = "alternative", outcome = "death")
-```
-
-\newpage
-
-## Fuzzy regression discontinuity analysis of all-cause death
-```{r death_fuzzy, warning=FALSE, message=FALSE, echo=FALSE, fig.width=11, fig.height=7}
-plot_rd(rd = "fuzzy", outcome = "all-cause death", time_horizon = 12, ymin = 40, ymax = 80, ytxt = 65)
-```
-
-\newpage
-
-## Fuzzy regression discontinuity analysis of all-cause death, annual follow-up
-```{r death_fuzzy_afup, warning=FALSE, message=FALSE, echo=FALSE, fig.width=11, fig.height=7}
-plot_annual_fup(rd = "fuzzy", outcome = "all-cause death", ymin = -2.5, ymax = 1.5)
-```
-
-\newpage
-
-## Fuzzy regression discontinuity analysis of all-cause death, sensitivity and subgroups
-```{r death_fuzzy_sens, warning=FALSE, message=FALSE, echo=FALSE, fig.width=11, fig.height=7}
-plot_sensitivity(rd = "fuzzy", outcome = "all-cause death")
-```
-
-\newpage
-
-## Fuzzy regression discontinuity analysis of all-cause death, alternative definitions
-```{r death_fuzzy_altout, warning=FALSE, message=FALSE, echo=FALSE, fig.width=11, fig.height=7}
-plot_altoutcome(rd = "fuzzy", outcome_group = "alternative", outcome = "death")
-```
-
-\newpage
-
-## Sharp regression discontinuity analysis of alternative outcomes
-```{r altoutcomes_sharp, warning=FALSE, message=FALSE, echo=FALSE, fig.width=11, fig.height=7} 
-plot_altoutcome(rd = "sharp", outcome_group = "control")
-```
-
-\newpage
-
-## Fuzzy regression discontinuity analysis of alternative outcomes
-```{r altoutcomes_fuzzy, warning=FALSE, message=FALSE, echo=FALSE, fig.width=11, fig.height=7} 
-plot_altoutcome(rd = "fuzzy", outcome_group = "control")
-```
+<!-- ## Fuzzy regression discontinuity analysis of alternative outcomes -->
+<!-- ```{r altoutcomes_fuzzy, warning=FALSE, message=FALSE, echo=FALSE, fig.width=11, fig.height=7} -->
+<!-- plot_altoutcome(rd = "fuzzy", outcome_group = "control") -->
+<!-- ``` -->
