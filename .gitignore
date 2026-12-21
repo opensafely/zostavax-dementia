@@ -13,3 +13,5 @@ venv/
 .devcontainer/ehrql-main/
 analysis/specify_paths.R
 report_files/*
+*.pdf
+*.html
