@@ -1,0 +1,50 @@
+---
+title: "The effect of herpes zoster vaccines on incident dementia in England"
+output: pdf_document
+date: "`r Sys.Date()`"
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE)
+```
+
+```{r parameters, include=FALSE}
+vaccine_name <- "zostavax"
+```
+
+```{r plots, include=FALSE}
+source(glue::glue("analysis/specify_paths.R"))
+source("analysis/post-release/fn-plot_cumulative_events.R")
+source("analysis/post-release/fn-plot_yearly_cumulative_incidence_by_dob.R")
+source(glue::glue("analysis/post-release/7_{vaccine_name}_plot_scatter.R"))
+source(glue::glue("analysis/post-release/8_{vaccine_name}_plot_annual_fup.R"))
+# source(glue::glue("analysis/post-release/9_{vaccine_name}_plot_sensitivity.R"))
+# source(glue::glue("analysis/post-release/10_{vaccine_name}_plot_thresholdyr.R"))
+# source(glue::glue("analysis/post-release/11_{vaccine_name}_plot_altoutcome.R"))
+# source(glue::glue("analysis/post-release/12_{vaccine_name}_plot_descriptives.R"))
+```
+
+These results are strictly confidential and can only be shared with project team. 
+
+## Table 1
+
+\newpage
+
+## Figure 1: Cumulative incidence of zostavax
+``` {r cuminc_zostavax, warning=FALSE, message=FALSE, echo=FALSE, fig.width=11, fig.height=7}
+plot_cumulative_events(
+  vaccine_name = vaccine_name,
+  threshold_year = 2013,
+  group = "month_of_birth_fct",
+  group_name = "Month of birth",
+  time_horizon = 52*7,
+  event_name = "Zostavax by month")
+```
+
+\newpage
+
+## Figure 2: Regression discontinuity estimates for zostavax on primary outcomes (4 panels)
+
+\newpage
+
+## Figure 3: Regression discontinuity estimates by annual follow-up for zostavax on primary outcomes (4 panels)
