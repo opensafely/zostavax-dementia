@@ -1,7 +1,11 @@
 ---
 title: "The effect of herpes zoster vaccines on incident dementia in England"
 output: pdf_document
-date: "`r Sys.Date()`"
+header-includes:
+  - \pagenumbering{gobble}
+  - \pagestyle{empty}
+  - \thispagestyle{empty}
+geometry: margin=1cm
 ---
 
 ```{r setup, include=FALSE}
@@ -13,7 +17,6 @@ vaccine_name <- "zostavax"
 ```
 
 ```{r plots, include=FALSE}
-source(glue::glue("analysis/specify_paths.R"))
 source("analysis/post-release/fn-plot_cumulative_events.R")
 source("analysis/post-release/fn-plot_yearly_cumulative_incidence_by_dob.R")
 source(glue::glue("analysis/post-release/7_{vaccine_name}_plot_scatter.R"))
@@ -24,27 +27,151 @@ source(glue::glue("analysis/post-release/8_{vaccine_name}_plot_annual_fup.R"))
 # source(glue::glue("analysis/post-release/12_{vaccine_name}_plot_descriptives.R"))
 ```
 
-These results are strictly confidential and can only be shared with project team. 
-
-## Table 1
+\begin{center}
+\textbf{\textcolor{red}{These results are strictly confidential and can only be shared with the project team.}}
+\end{center}
 
 \newpage
 
-## Figure 1: Cumulative incidence of zostavax
-``` {r cuminc_zostavax, warning=FALSE, message=FALSE, echo=FALSE, fig.width=11, fig.height=7}
+## Table 1: Patient characteristics by eligibility for zostavax (OUTDATED: last released 29/10/26)
+
+```{r table1, echo=FALSE, message=FALSE, warning=FALSE}
+
+table1 <- read.csv(glue::glue("release/{vaccine_name}/descriptives/main/table_balance.csv"), header = TRUE)
+
+table1 <- table1[!(table1$variable %in% c("age_fct","age","registration_duration")),]
+
+table1$variable_level <- ifelse(table1$context=="dichotomous", table1$variable_label, table1$variable_level)
+table1$variable_label <- ifelse(table1$context=="dichotomous", "Medical History", table1$variable_label)
+
+table1$variable_level <- ifelse(table1$variable=="N", "", table1$variable_level)
+table1$variable_label <- ifelse(table1$variable=="N", "N", table1$variable_label)
+
+table1 <- table1[,c("variable_label","variable_level","n_FALSE","n_TRUE")]
+table1 <- table1[!(table1$n_FALSE==0 & table1$n_TRUE==0),]
+
+table1$variable_label <- stringr::str_to_title(table1$variable_label)
+table1$variable_label <- gsub("Imd","IMD",table1$variable_label)
+table1$variable_level <- stringr::str_to_title(table1$variable_level)
+colnames(table1) <- c("Patient Characteristics"," ","People Not Eligible For Zostavax (%)","People Eligible For Zostavax (%)")
+
+table1_pct <- table1
+
+for (j in 3:4) {
+  pct <- as.numeric(table1[[j]]) /
+    as.numeric(table1[[j]][1]) * 100
+
+  pct_formatted <- ifelse(
+    pct < 10,
+    sprintf("%.1f", pct),
+    sprintf("%.0f", pct)
+  )
+
+  table1_pct[[j]] <- paste0(
+    format(table1[[j]], big.mark = ",", scientific = FALSE),
+    ifelse(
+      seq_len(nrow(table1)) == 1,
+      "",
+      paste0(" (", pct_formatted, ")")
+    )
+  )
+}
+
+knitr::kable(
+  table1_pct,
+  format = "latex",
+  booktabs = TRUE,
+  row.names = FALSE,
+  linesep = "",
+  align = c("l", "l", "r", "r", rep("l", ncol(table1_pct) - 4))
+) %>%
+  kableExtra::kable_styling(
+    latex_options = c("hold_position", "scale_down"),
+    font_size = 8
+  ) %>%
+  kableExtra::collapse_rows(
+    columns = 1,
+    valign = "top"
+  )
+```
+
+\newpage
+
+## Figure 1: Cumulative incidence of Zostavax by month of birth for the first year of the vaccination programme
+
+``` {r figure1, warning=FALSE, message=FALSE, echo=FALSE, fig.width=8, fig.height=8}
 plot_cumulative_events(
   vaccine_name = vaccine_name,
   threshold_year = 2013,
   group = "month_of_birth_fct",
-  group_name = "Month of birth",
+  group_name = "Month of birth:",
   time_horizon = 52*7,
   event_name = "Zostavax by month")
 ```
 
 \newpage
 
-## Figure 2: Regression discontinuity estimates for zostavax on primary outcomes (4 panels)
+## Figure 2: Effect of being eligible for zostavax and of zostavax on shingles, dementia, post-herpetic neuralgia and all-cause death
+
+``` {r figure2, warning=FALSE, message=FALSE, echo=FALSE, fig.width=8, fig.height=10}
+plot_rd(
+  rd = "both",
+  vaccine_name = vaccine_name,
+  time_horizon = 12,
+  
+  # Facet order
+  outcomes = c(
+    "shingles",
+    "dementia",
+    "neuralgia",
+    "all-cause death"
+  ),
+  
+  # Formal facet titles
+  outcome_labels = c(
+    "shingles" = "Shingles",
+    "dementia" = "Dementia",
+    "neuralgia" = "Post-herpetic neuralgia",
+    "all-cause death" = "All-cause death"
+  ),
+  
+  # Y-axis limits: c(min, max)
+  ylims = list(
+    "shingles" = c(0, 20),
+    "dementia" = c(0, 80),
+    "neuralgia" = c(0, 20),
+    "all-cause death" = c(40, 100)
+  ),
+  
+  # RD annotation positions
+  ytxt = c(
+    "shingles" = 17,
+    "dementia" = 80,
+    "neuralgia" = 17,
+    "all-cause death" = 100
+  )
+)
+```
 
 \newpage
 
-## Figure 3: Regression discontinuity estimates by annual follow-up for zostavax on primary outcomes (4 panels)
+## Figure 3: Effect of being eligible for zostavax and of zostavax on shingles, dementia, post-herpetic neuralgia and all-cause death by year of follow-up
+
+```{r figure3, warning=FALSE, message=FALSE, echo=FALSE, fig.width=8, fig.height=10}
+plot_annual_fup(
+  outcomes = c("shingles", "dementia", "neuralgia", "all-cause death"),
+  ylims = list(
+    "shingles"        = c(-4, 2),
+    "dementia"        = c(-4, 2),
+    "neuralgia"       = c(-4, 2),
+    "all-cause death" = c(-4, 2)
+  ),
+  display_names = c(
+    "shingles"        = "Shingles",
+    "dementia"        = "Dementia",
+    "neuralgia"       = "Post-herpetic neuralgia",
+    "all-cause death" = "All-cause mortality"
+  ),
+  y_step = 1
+)
+```

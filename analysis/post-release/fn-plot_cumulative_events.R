@@ -85,6 +85,24 @@ plot_cumulative_events <- function(
     arrange(year, month) |>
     pull(group)
 
+  # define colours: one spectrum before the DOB threshold, another from it ----
+  # (groups are already in chronological order; assumes births in the 1900s)
+  group_dob <- as.Date(sprintf(
+    "19%s-%02d-01",
+    str_extract(group_order, "\\d{2}$"),
+    match(str_sub(group_order, 1, 3), month_order)
+  ))
+  is_before <- group_dob < dob_threshold_date
+
+  # edit these hex codes to change the colours (first = earliest birth month)
+  colours_before <- colorRampPalette(c("#7FC4E8", "#2171B5", "#08306B"))
+  colours_from  <- colorRampPalette(c("#FDAE61", "#E34A33", "#7F0000"))
+
+  group_colours <- setNames(
+    c(colours_before(sum(is_before)), colours_from(sum(!is_before))),
+    group_order
+  )
+
   df_km <- df_km |>
     mutate(
       group = factor(.data[[group]], levels = group_order, ordered = TRUE)
@@ -108,6 +126,9 @@ plot_cumulative_events <- function(
         .before = 0
       )
     )
+  
+  df_time0 <- df_time0 %>%
+    mutate(date = threshold_date + time)
 
   # Label months that have intermediate cmlinc
   df_labels <- df_time0 |>
@@ -116,33 +137,38 @@ plot_cumulative_events <- function(
     ungroup() |>
     filter(
       cmlinc >= 0.05 &
-        cmlinc <= 0.55 |
-        group %in%
-          c(
-            levels(group)[1],
-            levels(group)[nlevels(group)]
-          )
+        cmlinc <= 0.55 #|
+        # group %in%
+        #   c(
+        #     levels(group)[1],
+        #     levels(group)[nlevels(group)]
+        #   )
     )
-
+  
   # plot cumulative incidence of events up to the time horizon
   plot_km <-
     ggplot(df_time0, aes(group = group, colour = group, fill = group)) +
-    geom_step(aes(x = time, y = cmlinc), direction = "vh") +
+    geom_step(aes(x = date, y = cmlinc), direction = "vh") +
     geom_step(
-      aes(x = time, y = cmlinc),
+      aes(x = date, y = cmlinc),
       direction = "vh",
       linetype = "dashed",
       alpha = 0.5
     ) +
     geom_rect(
-      aes(xmin = lagtime, xmax = time, ymin = cmlinc.low, ymax = cmlinc.high),
+      aes(
+        xmin = threshold_date + lagtime,
+        xmax = date,
+        ymin = cmlinc.low,
+        ymax = cmlinc.high
+      ),
       alpha = 0.1,
       colour = "transparent"
     ) +
     geom_text(
       data = df_labels,
       aes(
-        x = time,
+        x = date,
         y = cmlinc,
         label = group,
         colour = group
@@ -152,24 +178,53 @@ plot_cumulative_events <- function(
       size = 3,
       show.legend = FALSE
     ) +
-    scale_color_discrete() +
-    scale_fill_discrete(guide = "none") +
-    scale_y_continuous(expand = expansion(mult = c(0, 0.01))) +
-    coord_cartesian(xlim = c(0, NA)) +
+    geom_vline(
+      xintercept = as.numeric(index_date),
+      linetype = "dashed",
+      colour = "grey20",
+      linewidth = 0.6
+    ) +
+    annotate(
+      "text",
+      x = index_date,
+      y = 0.6,
+      label = "Index date",
+      angle = 90,
+      vjust = -0.5,
+      hjust = 1,
+      size = 3
+    ) +
+    scale_colour_manual(values = group_colours) +
+    scale_fill_manual(values = group_colours, guide = "none") +
+    scale_y_continuous(expand = expansion(mult = c(0, 0.01)), breaks = seq(0,1,0.1)) +
+    scale_x_date(
+      date_breaks = "1 month",
+      date_labels = "%b '%y",
+      expand = expansion(mult = c(0, 0.1))
+    ) +
+    coord_cartesian(
+      xlim = c(as.Date(threshold_date), NA),
+      clip = "off"
+    ) +
     labs(
-      x = "Time",
-      y = "Cumulative incidence",
+      x = NULL,
+      y = glue::glue("Cumulative incidence of {vaccine_name}"),
       colour = group_name,
       fill = NULL,
       title = NULL
     ) +
-    theme_minimal() +
+    theme_classic() +
     theme(
       axis.line.x = element_line(colour = "black"),
-      panel.grid.minor.x = element_blank(),
-      legend.position = "inside",
-      legend.position.inside = c(.05, .95),
-      legend.justification = c(0, 1),
+      panel.grid.minor = element_blank(),
+      panel.grid.major = element_blank(),
+      legend.position = "bottom",
+      legend.title.position = "top",
+      legend.box = "horizontal"
+    ) +
+    guides(
+      colour = guide_legend(nrow = 3, byrow = TRUE),
+      fill = "none"
     )
 
   # save plot
